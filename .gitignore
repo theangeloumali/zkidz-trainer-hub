@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+.claude/worktrees/
+claudedocs/*.html
+recordings/
+publish/
+release/
+*.html
+ZKidzTrainerHub-plan-*.md
+ZKidzTrainerHub-plan-*.mmd
