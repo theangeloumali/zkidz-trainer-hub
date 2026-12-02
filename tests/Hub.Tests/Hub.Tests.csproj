@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Hub.Core\Hub.Core.csproj" />
+    <ProjectReference Include="..\..\src\Trainers.Dow4\Trainers.Dow4.csproj" />
+    <ProjectReference Include="..\..\src\Trainers.CoH3\Trainers.CoH3.csproj" />
+    <ProjectReference Include="..\..\src\Trainers.Rotr\Trainers.Rotr.csproj" />
+  </ItemGroup>
+</Project>
