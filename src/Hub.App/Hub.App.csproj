@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>
+    <AssemblyName>ZKidzTrainerHub</AssemblyName>
+    <RootNamespace>Hub.App</RootNamespace>
+    <Product>ZKidz Trainer Hub</Product>
+    <AssemblyTitle>ZKidz Trainer Hub</AssemblyTitle>
+    <Company>ZKidz Dev LLC</Company>
+    <Version>1.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <StartupObject>Hub.App.Program</StartupObject>
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is here only for the tray icon; its global usings would clash with WPF's -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <InternalsVisibleTo Include="Hub.Render" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hub.Core\Hub.Core.csproj" />
+    <ProjectReference Include="..\Trainers.Dow4\Trainers.Dow4.csproj" />
+    <ProjectReference Include="..\Trainers.CoH3\Trainers.CoH3.csproj" />
+    <ProjectReference Include="..\Trainers.Rotr\Trainers.Rotr.csproj" />
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\zkidz-dev-logo.png" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Content Include="Assets\Fonts\Archivo-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
