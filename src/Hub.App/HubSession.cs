@@ -4,6 +4,7 @@ using Hub.Core;
 using Hub.Core.Mods;
 using Trainers.CoH3;
 using Trainers.Dow4;
+using Trainers.Gladius;
 using Trainers.Rotr;
 
 namespace Hub.App;
@@ -36,7 +37,7 @@ public sealed class HubSession
         var steam = SteamLibrary.Detect();
         var releases = new ReleaseClient(new HttpClient());
         bool elevated = Elevation.IsProcessElevated();
-        return new([new Dow4Trainer(), new Coh3Trainer(), new RotrHubTrainer()], new Settings(Settings.DefaultPath),
+        return new([new Dow4Trainer(), new Coh3Trainer(), new RotrHubTrainer(), new GladiusTrainer()], new Settings(Settings.DefaultPath),
             releases, ModService.CreateDefault(releases, steam, elevated), steam, elevated);
     }
 

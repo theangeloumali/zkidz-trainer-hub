@@ -87,6 +87,20 @@ Needs administrator. Start the game, then press **Arm** in each match. Every new
 | Unlimited power  | Base never runs short                                   |
 | No cooldown      | General powers and superweapons are ready again at once |
 
+### Gladius – Relics of War
+
+Single-player only: the trainer stays off while Gladius has any multiplayer connection open, and after visiting Multiplayer until the game restarts. It reads version 1.18.3 and refuses any other build. Only your faction is changed.
+
+| Cheat              | What it does                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Debug Panel        | Opens or closes the game's own editor (Ctrl+D)                                              |
+| Infinite resources | Each resource your faction uses, research included, refills to the amount                   |
+| Give resources now | Adds the amount once                                                                        |
+| God mode           | Units heal to full after every attack; one attack that wipes out a full unit still kills it |
+| Unlimited movement | Units can always move again                                                                 |
+| Unlimited actions  | Units can attack again right after attacking                                                |
+| Max morale         | Morale never drops below its best so far                                                    |
+
 ## Mods
 
 | Game                         | Mod                                                | Where it goes                                                                                                        |
@@ -95,6 +109,7 @@ Needs administrator. Start the game, then press **Arm** in each match. Every new
 | Humankind                    | Late-game fixes                                    | BepInEx 5 (only if it's missing) plus the ZKidz plugins in `BepInEx/plugins/ZKidz`                                   |
 | Anno 1800                    | Tiered buildings, chains, divine menu, skyscrapers | `Documents/Anno 1800/mods`                                                                                           |
 | Anno 117: Pax Romana         | Tiered buildings, divine menu                      | `Documents/Anno 117 - Pax Romana/mods`                                                                               |
+| Gladius – Relics of War      | Command Console, Cheat Pack                        | `Documents/Proxy Studios/Gladius/Mods`; saves made with the Cheat Pack need it installed to load                     |
 
 Every download comes from a GitHub release and is checked against its sha256 digest before anything is written to disk. The hub records each file it writes and backs up any file it replaces, so **Uninstall** puts the folder back the way it was. Close the game before installing.
 

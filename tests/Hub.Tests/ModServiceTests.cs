@@ -114,14 +114,63 @@ public static class ModServiceTests
         Check.True(!h.Service().IsInstalled(mod), "not installed");
     }
 
-    public static void TestTheCatalogPinsEveryPackageAndCoversTheFourMods()
+    public static void TestTheCatalogPinsEveryPackageAndCoversEveryMod()
     {
         var mods = ModCatalog.All;
-        Check.Equal("civ7,humankind,anno1800,anno117", string.Join(",", mods.Select(mod => mod.GameId)), "games");
+        Check.Equal("civ7,humankind,anno1800,anno117,gladius,gladius", string.Join(",", mods.Select(mod => mod.GameId)), "games");
         var loader = mods.Single(mod => mod.GameId == "humankind").Steps.OfType<ExtractStep>().First().Source;
         Check.Equal("6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755", loader.PinnedSha256, "BepInEx pin");
         foreach (var source in mods.SelectMany(mod => mod.Steps).Select(step => step.Source))
             Check.True(source.Tag is not null && source.PinnedSha256?.Length == 64, source.NamePrefix + " pinned");
+    }
+
+    public static void TestPackagesOnOneReleaseHaveDistinctNamePrefixes()
+    {
+        // the asset lookup takes the first name starting with the prefix, so one prefix must never start another
+        var sources = ModCatalog.All.SelectMany(mod => mod.Steps).Select(step => step.Source).ToList();
+        foreach (var source in sources)
+            foreach (var other in sources.Where(other => other != source && other.Owner == source.Owner && other.Repo == source.Repo && other.Tag == source.Tag))
+                Check.True(!other.NamePrefix.StartsWith(source.NamePrefix, StringComparison.Ordinal), $"{source.NamePrefix} also matches {other.NamePrefix}");
+    }
+
+    public static void TestGladiusModsGoToTheProxyStudiosModsFolder()
+    {
+        string documents = TempFolder.Create();
+        string gladius = Path.Combine("Proxy Studios", "Gladius");
+        Check.Equal(null, ModCatalog.DocumentsMods(documents, gladius, "Mods"), "game never started");
+        Directory.CreateDirectory(Path.Combine(documents, gladius));
+        Check.Equal(Path.Combine(documents, gladius, "Mods"), ModCatalog.DocumentsMods(documents, gladius, "Mods"), "Mods folder");
+    }
+
+    public static void TestTheSummaryCountsInstalledModsOfAGame()
+    {
+        var h = new Harness();
+        var service = h.Service();
+        ModEntry Mod(string id) => new(id, id, "gladius", "", [new ExtractStep("files", h.Serve(id, Zip(($"{id}/Data/a.xml", "x"))), _ => h.Game)]);
+        var console = Mod("console");
+        var pack = Mod("pack");
+        Check.Equal("Not installed", service.InstalledSummary([console]), "one mod, none");
+        Check.Equal("Not installed", service.InstalledSummary([console, pack]), "two mods, none");
+        service.Install(console).Wait();
+        Check.Equal("Installed", service.InstalledSummary([console]), "one mod, installed");
+        Check.Equal("1 of 2 installed", service.InstalledSummary([console, pack]), "two mods, one");
+        service.Install(pack).Wait();
+        Check.Equal("2 of 2 installed", service.InstalledSummary([console, pack]), "two mods, both");
+    }
+
+    public static void TestAGladiusModInstallsBesideOtherModsAndUninstallsCleanly()
+    {
+        var h = new Harness();
+        Directory.CreateDirectory(Path.Combine(h.Game, "MyOwnMod", "Data"));
+        File.WriteAllText(Path.Combine(h.Game, "MyOwnMod", "Data", "Units.xml"), "mine");
+        string before = Snapshot(h.Game);
+        var mod = new ModEntry("gladius-cheat-pack", "Cheat Pack", "gladius", "",
+            [new ExtractStep("mod", h.Serve("pack", Zip(("ZKidzCheatPack/Data/World/Factions/Orks.xml.ext", "<faction/>"))), _ => h.Game)]);
+        var service = h.Service();
+        service.Install(mod).Wait();
+        Check.Equal("<faction/>", File.ReadAllText(Path.Combine(h.Game, "ZKidzCheatPack", "Data", "World", "Factions", "Orks.xml.ext")), "installed");
+        service.Uninstall(mod);
+        Check.Equal(before, Snapshot(h.Game), "only the player's own mod remains");
     }
 
     public static void TestAnElevatedHubLeavesModsAlone()

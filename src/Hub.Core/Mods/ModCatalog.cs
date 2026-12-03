@@ -7,16 +7,20 @@ public static class ModCatalog
     static readonly int HumankindAppId = GameCatalog.Get("humankind").SteamAppId!.Value;
     const string BepInExSha256 = "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755";
     const string Civ7InstallerSha256 = "d06d4d5b813daf768530a57478ec1f0dc9583772804c5508f033ea696c8fe13f";
-    const string HubPackagesTag = "v1.0.0";
+    const string HubPackagesTag = "v1.0.0", GladiusPackagesTag = "v1.1.0";
+    static readonly string GladiusFolder = Path.Combine("Proxy Studios", "Gladius");
 
     // Pinned per hub build: a digest published by the same release only proves the bytes arrived intact.
-    static AssetSource HubPackage(string game, string sha256) => new(Owner, UpdateCheck.Repo, HubPackagesTag, $"mods-{game}-", sha256);
+    static AssetSource HubPackage(string package, string sha256, string tag = HubPackagesTag) => new(Owner, UpdateCheck.Repo, tag, $"mods-{package}-", sha256);
 
-    // Anno loads mods from Documents/<game>/mods; the Documents folder exists once the game has run
-    static string? DocumentsMods(string game)
+    static string? DocumentsMods(string gameFolder, string modsFolder = "mods") =>
+        DocumentsMods(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), gameFolder, modsFolder);
+
+    // Anno and Gladius load mods from a folder under Documents that exists once the game has run
+    internal static string? DocumentsMods(string documents, string gameFolder, string modsFolder)
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), game);
-        return Directory.Exists(folder) ? Path.Combine(folder, "mods") : null;
+        string folder = Path.Combine(documents, gameFolder);
+        return Directory.Exists(folder) ? Path.Combine(folder, modsFolder) : null;
     }
 
     public static IReadOnlyList<ModEntry> All { get; } =
@@ -37,5 +41,11 @@ public static class ModCatalog
         new("anno117-tiered-buildings", "Tiered Buildings", "anno117",
             "Divine copies of every building with their own build-menu tab. Single-player only.",
             [new ExtractStep("mods", HubPackage("anno117", "d3f14883e2e421dbac356fbf077d3645403ac8685651e8574b510a4fd3cc34ee"), _ => DocumentsMods("Anno 117 - Pax Romana"))]),
+        new("gladius-command-console", "Command Console", "gladius",
+            "The game's Debug Panel (Ctrl+D) adds 100,000 by default and shows its hidden Set Faction row. Restart the game after installing.",
+            [new ExtractStep("mod", HubPackage("gladius-command-console", "5280818167bb3e52e2f81d826b51680c6e620b7c78e6f3ae85d64f1e9727a0aa", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
+        new("gladius-cheat-pack", "Cheat Pack", "gladius",
+            "Free operations for every faction, once per turn: Resource Drop (+5,000 of each resource), Deep Strike (an elite squad on an empty tile) and Field Promotion (+1 level). Start a new game after installing; saves made with it won't load without it.",
+            [new ExtractStep("mod", HubPackage("gladius-cheat-pack", "d06a9cc956709f4d82e1537bf83346abcb802e68efad30c3dfabb6186d328d51", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
     ];
 }

@@ -15,6 +15,7 @@ public static class GameCatalog
         new("humankind", "Humankind", 1124300),
         new("anno1800", "Anno 1800", 916440),
         new("anno117", "Anno 117: Pax Romana", 3274580),
+        new("gladius", "Gladius – Relics of War", 489630),
     ];
 
     public static GameEntry Get(string id) => All.Single(game => game.Id == id);
