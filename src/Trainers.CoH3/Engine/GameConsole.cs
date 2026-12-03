@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using Hub.Core;
 
@@ -23,10 +22,7 @@ public static class GameConsole {
 
   // Returns false when the game window can't be brought forward (e.g. minimised by Windows' focus guard).
   public static bool Send(System.Collections.Generic.IEnumerable<string> lines) {
-    var game = Process.GetProcessesByName(ProcessName).FirstOrDefault();
-    if (game == null || game.MainWindowHandle == IntPtr.Zero) return false;
-    if (!GameKeyboard.BringForward(game.MainWindowHandle)) return false;
-    Thread.Sleep(150);
+    if (!GameKeyboard.FocusProcessWindow(ProcessName)) return false;
     ToggleConsole();
     Thread.Sleep(200);
     foreach (var line in lines) {

@@ -1,3 +1,4 @@
+using Hub.Core;
 using Trainers.Gladius;
 
 namespace Hub.Tests.Gladius;
@@ -98,9 +99,4 @@ internal sealed class FakeGladius
         BuildWorld(World);
         foreach (long player in new[] { You, Ai }) Memory.PokePointer(player + 0x20, World);
     }
-}
-
-internal static class GladiusMemoryReads
-{
-    public static double Double(this FakeGameMemory memory, long address) => BitConverter.ToDouble(memory.Read(address, 8), 0);
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace Hub.Core;
@@ -13,6 +14,19 @@ public static class GameKeyboard {
     bool ok = SetForegroundWindow(window);
     if (attached) AttachThreadInput(current, target, false);
     return ok;
+  }
+
+  /// <summary>Brings the named process's main window forward and lets it settle; false when it has none or Windows refuses.</summary>
+  public static bool FocusProcessWindow(string processName) {
+    var running = Process.GetProcessesByName(processName);
+    try {
+      var game = running.FirstOrDefault();
+      if (game == null || game.MainWindowHandle == IntPtr.Zero || !BringForward(game.MainWindowHandle)) return false;
+      Thread.Sleep(150);
+      return true;
+    } finally {
+      foreach (var process in running) process.Dispose();
+    }
   }
 
   /// <summary>A chord: every key down in order, then up in reverse (Press(Ctrl, D) is Ctrl+D).</summary>

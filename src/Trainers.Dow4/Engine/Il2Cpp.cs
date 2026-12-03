@@ -70,7 +70,7 @@ public sealed class Il2Cpp {
     var found = new Dictionary<string, List<long>>();
     foreach (var name in byAddress.Values) found[name] = new List<long>();
     // Classes are allocated early, at low addresses, so an ascending walk can stop once all are seen.
-    foreach (var chunk in memory.Chunks(true)) {
+    foreach (var chunk in memory.Chunks()) {
       var data = chunk.Value;
       for (int i = 0x10; i + 8 <= data.Length; i += 8) {
         string name;

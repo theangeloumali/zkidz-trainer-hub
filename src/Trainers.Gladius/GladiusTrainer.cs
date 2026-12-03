@@ -6,7 +6,8 @@ namespace Trainers.Gladius;
 public sealed class GladiusTrainer : ITrainer
 {
     internal const string ProcessName = "Gladius";
-    static readonly TimeSpan GuardInterval = TimeSpan.FromSeconds(2), RescanInterval = TimeSpan.FromSeconds(5), NoteDuration = TimeSpan.FromSeconds(8);
+    const string WaitingForGladius = "Start Gladius and a single-player game.";
+    static readonly TimeSpan AttachInterval = TimeSpan.FromSeconds(1), GuardInterval = TimeSpan.FromSeconds(2), RescanInterval = TimeSpan.FromSeconds(5), NoteDuration = TimeSpan.FromSeconds(8);
 
     readonly Func<IGameMemory?> attach;
     readonly Func<int, IReadOnlyList<NetworkEndpoint>?> endpoints;
@@ -24,7 +25,7 @@ public sealed class GladiusTrainer : ITrainer
     GladiusGame? game;
     string? refusal;
     string? easyStartNote;
-    DateTime nextGuardCheck, nextScan, easyStartNoteUntil;
+    DateTime nextAttach, nextGuardCheck, nextScan, easyStartNoteUntil;
 
     public GladiusTrainer() : this(() => GameMemory.TryAttach(ProcessName), NetworkEndpoints.List, DebugPanel.Toggle, () => DateTime.UtcNow, EasyStart.DefaultConfigPath) { }
 
@@ -50,10 +51,7 @@ public sealed class GladiusTrainer : ITrainer
         new ToggleCheat("UnlimitedMovement", "Unlimited movement", "Your units can always move again.", "Army", false),
         new ToggleCheat("UnlimitedActions", "Unlimited actions", "Your units can attack again right after attacking.", "Army", false),
         new ToggleCheat("MaxMorale", "Max morale", "Your units' morale never drops below its best so far.", "Army", false),
-        new ActionCheat("EasyStartRich", "Rich start", "Triple starting resources (300%) for every faction, Medium research cost.", EasyStartGroup, "Set"),
-        new ActionCheat("EasyStartFastResearch", "Fast research", "Research costs a quarter (25%) for every faction, Medium starting resources.", EasyStartGroup, "Set"),
-        new ActionCheat("EasyStartHighTech", "High-tech start", "Every faction starts with technology tiers 1 to 3 researched.", EasyStartGroup, "Set"),
-        new ActionCheat("EasyStartStandard", "Standard", "Puts starting resources and research cost back to Medium and the starting tier to 0.", EasyStartGroup, "Set"),
+        .. EasyStart.Presets.Select(preset => new ActionCheat(preset.Key, preset.Value.Title, preset.Value.Description, EasyStartGroup, "Set")),
         new ActionCheat("Rescan", "Rescan now", "Finds the game again, e.g. right after loading a save.", "Trainer", "Rescan"),
     ];
 
@@ -80,8 +78,11 @@ public sealed class GladiusTrainer : ITrainer
         if (memory is null || !memory.IsAlive)
         {
             Restore();
+            // listing every process is not free, so a closed Gladius is looked for once a second
+            if (now() < nextAttach) return new(TrainerState.Waiting, WaitingForGladius);
+            nextAttach = now() + AttachInterval;
             memory = attach();
-            if (memory is null) return new(TrainerState.Waiting, "Start Gladius and a single-player game.");
+            if (memory is null) return new(TrainerState.Waiting, WaitingForGladius);
             var build = GladiusBuild.Identify(memory);
             game = build is null ? null : new GladiusGame(memory, build);
         }

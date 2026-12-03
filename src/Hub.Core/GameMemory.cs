@@ -11,7 +11,7 @@ public interface IGameMemory {
   long ModuleBase { get; }
   byte[] Read(long address, int size);
   bool Write(long address, byte[] bytes);
-  /// <summary>Visits every private read-write heap chunk, spread across cores; visit must be thread-safe.</summary>
+  /// <summary>Visits every private read-write heap chunk, spread across cores; visit must be thread-safe and must not keep the buffer.</summary>
   void ScanHeapParallel(Action<long, byte[]> visit);
   void Close();
 }
@@ -68,53 +68,47 @@ public sealed class GameMemory : IGameMemory {
 
   public bool Write(long address, byte[] bytes) { IntPtr written; return WriteProcessMemory(handle, (IntPtr)address, bytes, (IntPtr)bytes.Length, out written); }
 
-  // Yields readable chunks; privateReadWriteOnly limits the walk to the managed heap.
-  public IEnumerable<KeyValuePair<long, byte[]>> Chunks(bool privateReadWriteOnly) {
-    long address = 0x10000; var buffer = new byte[1 << 22];
+  const int ChunkSize = 1 << 22;
+
+  // Every region from the bottom of user space up, as VirtualQueryEx reports it.
+  IEnumerable<MemoryInfo> Regions() {
+    long address = 0x10000;
     while (address < 0x7FFFFFFF0000) {
       MemoryInfo region;
       if (VirtualQueryEx(handle, (IntPtr)address, out region, (IntPtr)Marshal.SizeOf(typeof(MemoryInfo))) == IntPtr.Zero) yield break;
+      yield return region;
+      address = (long)region.BaseAddress + (long)region.RegionSize;
+    }
+  }
+
+  static bool IsHeap(MemoryInfo region) => region.State == MemCommit && region.Type == MemPrivate && region.Protect == PageReadWrite;
+  static bool IsReadable(MemoryInfo region) => region.State == MemCommit && (region.Protect & PageGuard) == 0 && (region.Protect & 0x66) != 0;
+
+  // Heap chunks of up to 4 MiB, overlapped by 64 bytes so nothing straddling a boundary is missed.
+  IEnumerable<(long Start, int Length)> HeapChunks() {
+    foreach (var region in Regions().Where(IsHeap)) {
       long start = (long)region.BaseAddress, size = (long)region.RegionSize;
-      bool wanted = privateReadWriteOnly
-        ? region.State == MemCommit && region.Type == MemPrivate && region.Protect == PageReadWrite
-        : region.State == MemCommit && (region.Protect & PageGuard) == 0 && (region.Protect & 0x66) != 0;
-      if (wanted) {
-        // overlap chunks by 64 bytes so nothing straddling a boundary is missed
-        for (long offset = 0; offset < size; offset += buffer.Length - 64) {
-          int length = (int)Math.Min(buffer.Length, size - offset); IntPtr read;
-          if (!ReadProcessMemory(handle, (IntPtr)(start + offset), buffer, (IntPtr)length, out read)) continue;
-          var copy = new byte[length]; Buffer.BlockCopy(buffer, 0, copy, 0, length);
-          yield return new KeyValuePair<long, byte[]>(start + offset, copy);
-        }
-      }
-      address = start + size;
+      for (long offset = 0; offset < size; offset += ChunkSize - 64) yield return (start + offset, (int)Math.Min(ChunkSize, size - offset));
+    }
+  }
+
+  // Lazy, so a caller that finds what it wants early stops the walk.
+  public IEnumerable<KeyValuePair<long, byte[]>> Chunks() {
+    foreach (var (start, length) in HeapChunks()) {
+      var data = new byte[length]; IntPtr read;
+      if (ReadProcessMemory(handle, (IntPtr)start, data, (IntPtr)length, out read)) yield return new KeyValuePair<long, byte[]>(start, data);
     }
   }
 
   public void ScanHeapParallel(Action<long, byte[]> visit) {
-    var regions = new List<KeyValuePair<long, long>>();
-    long address = 0x10000;
-    while (address < 0x7FFFFFFF0000) {
-      MemoryInfo region;
-      if (VirtualQueryEx(handle, (IntPtr)address, out region, (IntPtr)Marshal.SizeOf(typeof(MemoryInfo))) == IntPtr.Zero) break;
-      long start = (long)region.BaseAddress, size = (long)region.RegionSize;
-      if (region.State == MemCommit && region.Type == MemPrivate && region.Protect == PageReadWrite)
-        for (long offset = 0; offset < size; offset += (1 << 22) - 64) regions.Add(new KeyValuePair<long, long>(start + offset, Math.Min(1 << 22, size - offset)));
-      address = start + size;
-    }
-    Parallel.ForEach(regions, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2) }, chunk => {
-      var buffer = new byte[chunk.Value]; IntPtr read;
-      if (ReadProcessMemory(handle, (IntPtr)chunk.Key, buffer, (IntPtr)buffer.Length, out read)) visit(chunk.Key, buffer);
-    });
+    var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2) };
+    // one full-size buffer per thread instead of a new 4 MiB array per chunk
+    Parallel.ForEach(HeapChunks().ToList(), options, () => new byte[ChunkSize], (chunk, _, full) => {
+      var buffer = chunk.Length == ChunkSize ? full : new byte[chunk.Length]; IntPtr read;
+      if (ReadProcessMemory(handle, (IntPtr)chunk.Start, buffer, (IntPtr)buffer.Length, out read)) visit(chunk.Start, buffer);
+      return full;
+    }, _ => { });
   }
 
-  public IEnumerable<long> RegionStarts() {
-    long address = 0x10000;
-    while (address < 0x7FFFFFFF0000) {
-      MemoryInfo region;
-      if (VirtualQueryEx(handle, (IntPtr)address, out region, (IntPtr)Marshal.SizeOf(typeof(MemoryInfo))) == IntPtr.Zero) yield break;
-      if (region.State == MemCommit && (region.Protect & PageGuard) == 0 && (region.Protect & 0x66) != 0) yield return (long)region.BaseAddress;
-      address = (long)region.BaseAddress + (long)region.RegionSize;
-    }
-  }
+  public IEnumerable<long> RegionStarts() => Regions().Where(IsReadable).Select(region => (long)region.BaseAddress);
 }

@@ -19,7 +19,6 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
     readonly long worldVtable = memory.ModuleBase + build.WorldVtableRva;
     long world;
 
-    public IGameMemory Memory => memory;
     public bool HasWorld => world != 0 && memory.Pointer(world) == worldVtable;
 
     /// <summary>One heap scan for the World vtable; a candidate counts only if its controller points back at it.</summary>
@@ -52,10 +51,7 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
         long player = Controller(world), units = player == 0 ? 0 : memory.Pointer(world + WorldUnits);
         var yours = new HashSet<long>();
         if (units == 0) return yours;
-        long begin = memory.Pointer(units + VectorBegin), count = (memory.Pointer(units + VectorEnd) - begin) / 8;
-        if (count <= 0 || count > MaxUnits) return yours;
-        var slots = MemoryMarshal.Cast<byte, long>(memory.Read(begin, (int)count * 8));
-        foreach (long unit in slots)
+        foreach (long unit in Pointers(units, MaxUnits))
             if (unit != 0 && memory.Pointer(unit + UnitOwner) == player) yours.Add(unit);
         return yours;
     }
@@ -74,10 +70,18 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
     {
         long players = candidate == 0 ? 0 : memory.Pointer(candidate + WorldPlayers);
         if (players == 0) return 0;
-        long begin = memory.Pointer(players + VectorBegin), count = (memory.Pointer(players + VectorEnd) - begin) / 8;
+        var slots = Pointers(players, MaxPlayers);
         int index = memory.Int(candidate + WorldControllerIndex);
-        if (count < 1 || count > MaxPlayers || index < 0 || index >= count) return 0;
-        long player = memory.Pointer(begin + 8L * index);
+        if (index < 0 || index >= slots.Length) return 0;
+        long player = slots[index];
         return player != 0 && memory.Pointer(player + PlayerWorld) == candidate ? player : 0;
+    }
+
+    // A std::vector of pointers (begin at +8, end at +0x10); empty when its size is implausible.
+    ReadOnlySpan<long> Pointers(long vector, int max)
+    {
+        long begin = memory.Pointer(vector + VectorBegin), count = (memory.Pointer(vector + VectorEnd) - begin) / 8;
+        if (count <= 0 || count > max) return ReadOnlySpan<long>.Empty;
+        return MemoryMarshal.Cast<byte, long>(memory.Read(begin, (int)count * 8));
     }
 }

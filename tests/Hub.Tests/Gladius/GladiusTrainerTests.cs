@@ -12,7 +12,7 @@ public static class GladiusTrainerTests
         public FakeGladius Game = new();
         public IReadOnlyList<NetworkEndpoint>? Sockets = SinglePlayerSockets;
         public DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
-        public int DebugPanelOpens;
+        public int DebugPanelOpens, AttachCalls;
         public bool Running = true;
         public readonly string ConfigPath = Path.Combine(Path.GetTempPath(), "hub-tests", Guid.NewGuid().ToString("N"), "Gladius.xml");
         public readonly GladiusTrainer Trainer;
@@ -21,7 +21,11 @@ public static class GladiusTrainerTests
         public Harness(FakeGladius? game = null)
         {
             if (game is not null) Game = game;
-            Trainer = new GladiusTrainer(() => Running ? Game.Memory : null, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath);
+            Trainer = new GladiusTrainer(() =>
+            {
+                AttachCalls++;
+                return Running ? Game.Memory : null;
+            }, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath);
             Values = CheatValues.FromDefaults(Trainer.Definitions);
         }
 
@@ -52,6 +56,13 @@ public static class GladiusTrainerTests
     {
         var harness = new Harness { Running = false };
         Check.Equal(TrainerState.Waiting, harness.Tick().State, "state");
+    }
+
+    public static void TestAClosedGladiusIsLookedForOnceASecond()
+    {
+        var harness = new Harness { Running = false };
+        for (int tick = 0; tick < 8; tick++) harness.Tick();
+        Check.Equal(2, harness.AttachCalls, "process lookups in 2 s of 250 ms ticks");
     }
 
     public static void TestGuardAllowsTheSinglePlayerSockets()

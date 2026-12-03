@@ -19,29 +19,31 @@ namespace Hub.App;
 public partial class MainWindow : Window
 {
     const string ReleasesPage = "https://github.com/" + UpdateCheck.Owner + "/" + UpdateCheck.Repo + "/releases/latest";
-    internal const string ModsKeyPrefix = "mods:";
     static readonly Color GlassTint = Color.FromArgb(0xB3, 0x0C, 0x11, 0x17);
 
     readonly HubSession session;
-    readonly Dictionary<string, NavEntry> nav = [];
+    readonly Dictionary<NavKey, NavEntry> nav = [];
     readonly Dictionary<string, (BitmapImage? Hero, BitmapImage? Logo)> art = []; // decoded once per game, not per click
     readonly TrayIcon tray;
-    string selected = "";
+    NavKey selected;
 
     sealed record NavEntry(RadioButton Button, TextBlock Subtitle, Ellipse Dot);
+
+    /// <summary>A game's trainer page, or its mods page.</summary>
+    internal readonly record struct NavKey(string GameId, bool IsMods);
 
     public MainWindow(HubSession session, string? openGameId)
     {
         this.session = session;
         InitializeComponent();
-        foreach (var trainer in session.Trainers) AddNav(TrainerNav, trainer.GameId, trainer.DisplayName);
-        foreach (string gameId in session.ModGames) AddNav(ModNav, ModsKeyPrefix + gameId, GameCatalog.Get(gameId).DisplayName);
-        foreach (string key in nav.Keys) RefreshNav(key);
+        foreach (var trainer in session.Trainers) AddNav(TrainerNav, new(trainer.GameId, false), trainer.DisplayName);
+        foreach (string gameId in session.ModGames) AddNav(ModNav, new(gameId, true), GameCatalog.Get(gameId).DisplayName);
+        foreach (var key in nav.Keys) RefreshNav(key);
 
         var version = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 0);
         VersionButton.Content = $"v{version.ToString(3)}";
         VersionButton.Click += (_, _) => OpenReleasesPage();
-        session.StatusChanged += gameId => Dispatcher.BeginInvoke(() => Refresh(gameId));
+        session.StatusChanged += gameId => Dispatcher.BeginInvoke(() => Refresh(new NavKey(gameId, false)));
 
         tray = new TrayIcon(Application.GetResourceStream(new Uri("pack://application:,,,/ZKidzTrainerHub;component/Assets/app.ico")).Stream, ShowFromTray, Close);
         TrayButton.Click += (_, _) => { Hide(); tray.Show(); };
@@ -51,15 +53,15 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { if (GlassBackdrop.TryApply(this)) Tint.Color = GlassTint; };
         Loaded += async (_, _) => await ShowUpdate(version);
 
-        Select(openGameId is not null && nav.ContainsKey(openGameId) ? openGameId : session.Trainers[0].GameId);
+        var opened = new NavKey(openGameId ?? "", false);
+        Select(nav.ContainsKey(opened) ? opened : new NavKey(session.Trainers[0].GameId, false));
     }
 
-    /// <summary>A trainer is keyed by its game id, a game's mods by "mods:" + game id.</summary>
-    internal void Select(string key)
+    internal void Select(NavKey key)
     {
         selected = key;
         nav[key].Button.IsChecked = true;
-        var (gameId, trainer) = Resolve(key);
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
         ShowArt(GameCatalog.Get(gameId));
         Pill.Visibility = trainer is null ? Visibility.Collapsed : Visibility.Visible;
         Page.Content = trainer is null
@@ -69,11 +71,9 @@ public partial class MainWindow : Window
         Refresh(key);
     }
 
-    (string GameId, ITrainer? Trainer) Resolve(string key) => key.StartsWith(ModsKeyPrefix, StringComparison.Ordinal)
-        ? (key[ModsKeyPrefix.Length..], null)
-        : (key, session.TrainerFor(key));
+    ITrainer? TrainerOf(NavKey key) => key.IsMods ? null : session.TrainerFor(key.GameId);
 
-    void AddNav(Panel panel, string key, string title)
+    void AddNav(Panel panel, NavKey key, string title)
     {
         var titleText = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         var subtitle = new TextBlock { FontSize = 12, Foreground = Root.Brush("QuietBrush"), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -92,11 +92,11 @@ public partial class MainWindow : Window
         nav[key] = new NavEntry(button, subtitle, dot);
     }
 
-    void Refresh(string key)
+    void Refresh(NavKey key)
     {
         RefreshNav(key);
         if (key != selected) return;
-        var (gameId, trainer) = Resolve(key);
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
         if (trainer is null)
         {
             Detail.Text = ModsDetail(GameCatalog.Get(gameId));
@@ -116,16 +116,16 @@ public partial class MainWindow : Window
     }
 
     // the card that started a change may have been rebuilt since, so show the outcome on a fresh page
-    void ModsChanged(string key)
+    void ModsChanged(NavKey key)
     {
         RefreshNav(key);
         if (key == selected) Select(key);
     }
 
-    void RefreshNav(string key)
+    void RefreshNav(NavKey key)
     {
         var entry = nav[key];
-        var (gameId, trainer) = Resolve(key);
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
         if (trainer is not null)
         {
             (entry.Subtitle.Text, var tone) = TrainerStatusText.Describe(session.Status(gameId), session.ElevationMissing(trainer));

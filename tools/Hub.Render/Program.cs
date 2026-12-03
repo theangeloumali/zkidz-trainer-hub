@@ -49,13 +49,13 @@ static class RenderProgram
         // laid out off-screen: the window itself is never shown
         var root = (FrameworkElement)window.Content;
         window.Content = null;
-        string mods = MainWindow.ModsKeyPrefix;
-        foreach (string key in new[] { "dow4", "coh3", "rotr", "gladius", mods + "gladius", mods + "humankind", mods + "civ7" })
+        string[] trainers = ["dow4", "coh3", "rotr", "gladius"], modGames = ["gladius", "humankind", "civ7"];
+        foreach (var key in trainers.Select(id => new MainWindow.NavKey(id, false)).Concat(modGames.Select(id => new MainWindow.NavKey(id, true))))
         {
             window.Select(key);
-            Save(root, width, height, Path.Combine(output, $"{key.Replace(':', '-')}-{width}x{height}.png"));
+            Save(root, width, height, Path.Combine(output, $"{(key.IsMods ? "mods-" : "")}{key.GameId}-{width}x{height}.png"));
         }
-        window.Select("dow4");
+        window.Select(new MainWindow.NavKey("dow4", false));
         window.Scroller.ScrollToEnd();
         Save(root, width, height, Path.Combine(output, $"dow4-end-{width}x{height}.png"));
         session.Shutdown();

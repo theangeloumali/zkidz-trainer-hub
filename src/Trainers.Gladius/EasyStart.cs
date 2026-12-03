@@ -1,12 +1,13 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Hub.Core.Mods;
 
 namespace Trainers.Gladius;
 
 /// <summary>Lobby presets for the next new game, written to Gladius.xml. A running Gladius writes its own copy back mid-game, so it must be closed.</summary>
 internal static class EasyStart
 {
-    internal sealed record Preset(string Title, int StartingResource, int ResearchCost, int ResearchedTechnologyTier);
+    internal sealed record Preset(string Title, string Description, int StartingResource, int ResearchCost, int ResearchedTechnologyTier);
 
     public const string CloseGladiusFirst = "Close Gladius first: while it runs it writes its own settings back over Easy Start.";
     const string ConfigMissing = "Gladius settings not found. Start Gladius once and open New Game, then try again.";
@@ -14,14 +15,14 @@ internal static class EasyStart
     // lobby scale 0-6 = 25%, 50%, 75%, 100% (Medium), 150%, 200%, 300%
     public static readonly IReadOnlyDictionary<string, Preset> Presets = new Dictionary<string, Preset>
     {
-        ["EasyStartRich"] = new("Rich start", 6, 3, 0),
-        ["EasyStartFastResearch"] = new("Fast research", 3, 0, 0),
-        ["EasyStartHighTech"] = new("High-tech start", 3, 3, 3),
-        ["EasyStartStandard"] = new("Standard", 3, 3, 0),
+        ["EasyStartRich"] = new("Rich start", "Triple starting resources (300%) for every faction, Medium research cost.", 6, 3, 0),
+        ["EasyStartFastResearch"] = new("Fast research", "Research costs a quarter (25%) for every faction, Medium starting resources.", 3, 0, 0),
+        ["EasyStartHighTech"] = new("High-tech start", "Every faction starts with technology tiers 1 to 3 researched.", 3, 3, 3),
+        ["EasyStartStandard"] = new("Standard", "Puts starting resources and research cost back to Medium and the starting tier to 0.", 3, 3, 0),
     };
 
     public static string DefaultConfigPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Proxy Studios", "Gladius", "Configuration", "Gladius.xml");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), ModCatalog.GladiusFolder, "Configuration", "Gladius.xml");
 
     /// <summary>Rewrites only the three lobby values, so every other setting stays byte-for-byte.</summary>
     public static string Apply(string configPath, string presetId)

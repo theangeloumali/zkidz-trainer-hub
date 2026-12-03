@@ -8,7 +8,8 @@ public static class ModCatalog
     const string BepInExSha256 = "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755";
     const string Civ7InstallerSha256 = "d06d4d5b813daf768530a57478ec1f0dc9583772804c5508f033ea696c8fe13f";
     const string HubPackagesTag = "v1.0.0", GladiusPackagesTag = "v1.1.0";
-    static readonly string GladiusFolder = Path.Combine("Proxy Studios", "Gladius");
+    // under Documents; Easy Start writes its Configuration/Gladius.xml
+    public static readonly string GladiusFolder = Path.Combine("Proxy Studios", "Gladius");
 
     // Pinned per hub build: a digest published by the same release only proves the bytes arrived intact.
     static AssetSource HubPackage(string package, string sha256, string tag = HubPackagesTag) => new(Owner, UpdateCheck.Repo, tag, $"mods-{package}-", sha256);
