@@ -47,7 +47,7 @@ static class RenderProgram
         // laid out off-screen: the window itself is never shown
         var root = (FrameworkElement)window.Content;
         window.Content = null;
-        foreach (string gameId in new[] { "dow4", "coh3", "rotr", "humankind", "civ7" })
+        foreach (string gameId in new[] { "dow4", "coh3", "rotr", "humankind", "civ7", "el2" })
         {
             window.Select(gameId);
             Save(root, width, height, Path.Combine(output, $"{gameId}-{width}x{height}.png"));

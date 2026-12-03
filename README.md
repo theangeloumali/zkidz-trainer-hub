@@ -6,7 +6,7 @@ Free and open source (MIT). **Single-player only.** Don't use it online or in mu
 
 ## Install
 
-1. Download `ZKidz-Trainer-Hub-v1.0.0.zip` from the [latest release](https://github.com/theangeloumali/zkidz-trainer-hub/releases/latest).
+1. Download `ZKidz-Trainer-Hub-v1.1.0.zip` from the [latest release](https://github.com/theangeloumali/zkidz-trainer-hub/releases/latest).
 2. Unzip the whole folder to `C:\Program Files\ZKidz Trainer Hub`.
 3. Start `ZKidzTrainerHub.exe`.
 
@@ -89,12 +89,13 @@ Needs administrator. Start the game, then press **Arm** in each match. Every new
 
 ## Mods
 
-| Game                         | Mod                                                | Where it goes                                                                                                        |
-| ---------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Sid Meier's Civilization VII | Unit Visuals                                       | Runs the [civ7-unit-visuals](https://github.com/theangeloumali/civ7-unit-visuals) installer; uninstall runs it again |
-| Humankind                    | Late-game fixes                                    | BepInEx 5 (only if it's missing) plus the ZKidz plugins in `BepInEx/plugins/ZKidz`                                   |
-| Anno 1800                    | Tiered buildings, chains, divine menu, skyscrapers | `Documents/Anno 1800/mods`                                                                                           |
-| Anno 117: Pax Romana         | Tiered buildings, divine menu                      | `Documents/Anno 117 - Pax Romana/mods`                                                                               |
+| Game                         | Mod                                                                                          | Where it goes                                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Sid Meier's Civilization VII | Unit Visuals                                                                                 | Runs the [civ7-unit-visuals](https://github.com/theangeloumali/civ7-unit-visuals) installer; uninstall runs it again |
+| Humankind                    | Late-game fixes                                                                              | BepInEx 5 (only if it's missing) plus the ZKidz plugins in `BepInEx/plugins/ZKidz`                                   |
+| Anno 1800                    | Tiered buildings, chains, divine menu, skyscrapers                                           | `Documents/Anno 1800/mods`                                                                                           |
+| Anno 117: Pax Romana         | Tiered buildings, divine menu                                                                | `Documents/Anno 117 - Pax Romana/mods`                                                                               |
+| Endless Legend 2             | [GeloDGreat Dev Console](https://github.com/theangeloumali/endless-legend-2-dev-console) 2.0 | BepInEx 5 (only if it's missing) plus `DevConsole.dll` in `BepInEx/plugins`; an older copy is put back on uninstall  |
 
 Every download comes from a GitHub release and is checked against its sha256 digest before anything is written to disk. The hub records each file it writes and backs up any file it replaces, so **Uninstall** puts the folder back the way it was. Close the game before installing.
 
