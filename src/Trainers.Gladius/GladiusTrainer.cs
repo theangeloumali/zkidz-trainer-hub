@@ -57,7 +57,8 @@ public sealed class GladiusTrainer : ITrainer
         new ActionCheat("Rescan", "Rescan now", "Finds the game again, e.g. right after loading a save.", "Trainer", "Rescan"),
     ];
 
-    const string EasyStartGroup = "Easy Start (next new game, set while Gladius is closed)";
+    // "Easy Start" upper-cased renders as EASYSTART: the header font kerns Y into the space
+    const string EasyStartGroup = "Next new game (set while Gladius is closed)";
 
     public TrainerStatus Tick(CheatValues values)
     {
