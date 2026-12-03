@@ -73,6 +73,6 @@ public static class ModCatalog
             "ebf1a56f7fa6498af7f0568f7bc04ff57cbffc26115224c501328ee088e0622f"),
         GladiusMod("gladius-orbital-reinforcements", "Orbital Reinforcements",
             "Once your faction researches its elite unit, an operation drops one onto any empty land tile for its normal price, every five turns. " + NewGameOnly,
-            "d58b75c1f369d11f0c1ce214671be59224b058721c56763f3da0ecb3f64329ad"),
+            "a1920a9150319e8453d3042359133c65ce5c6520bd2b69826ac388ead4edffce"),
     ];
 }

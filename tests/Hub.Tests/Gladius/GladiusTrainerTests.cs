@@ -194,6 +194,34 @@ public static class GladiusTrainerTests
         Check.Equal(harness.Values.Value("ResourceAmount"), harness.Game.Resource(harness.Game.YourResources, "energy"), "topped up in the new game");
     }
 
+    public static void TestTheDebugPanelIsNotOpenedInMultiplayer()
+    {
+        var harness = new Harness { Sockets = [new(true, NetworkEndpoint.TcpListen, 0)] };
+        harness.Values.Request("OpenDebugPanel");
+        harness.Tick();
+        Check.Equal(0, harness.DebugPanelOpens, "opens");
+    }
+
+    public static void TestHostingALobbyStopsWritesOnTheNextTick()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Tick();
+        int writes = harness.Game.Memory.Writes;
+        harness.Game.SetResource(harness.Game.YourResources, "requisitions", 0);
+        harness.Sockets = [new(true, NetworkEndpoint.TcpListen, 0)];
+        Check.Equal(TrainerState.Error, harness.Tick().State, "state");
+        Check.Equal(writes + 0, harness.Game.Memory.Writes, "writes after hosting");
+    }
+
+    public static void TestABuildReadBeforeTheGameWasReadyIsIdentifiedOnRetry()
+    {
+        var harness = new Harness(new FakeGladius(timestamp: 0x12345678));
+        Check.Equal(TrainerState.Error, harness.Tick().State, "unknown header while loading");
+        harness.Game.Memory.Poke(FakeGladius.ModuleBase + 0x100 + 8, BitConverter.GetBytes(FakeGladius.Timestamp));
+        Check.True(harness.Tick(1).State != TrainerState.Error, "identified once the header is readable");
+    }
+
     public static void TestOpenDebugPanelSendsTheKeyOncePerPress()
     {
         var harness = new Harness();

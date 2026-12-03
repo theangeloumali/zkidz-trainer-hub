@@ -7,7 +7,7 @@ public sealed class GladiusTrainer : ITrainer
 {
     internal const string ProcessName = "Gladius";
     const string WaitingForGladius = "Start Gladius and a single-player game.";
-    static readonly TimeSpan AttachInterval = TimeSpan.FromSeconds(1), GuardInterval = TimeSpan.FromSeconds(2), RescanInterval = TimeSpan.FromSeconds(5), NoteDuration = TimeSpan.FromSeconds(8);
+    static readonly TimeSpan AttachInterval = TimeSpan.FromSeconds(1), RescanInterval = TimeSpan.FromSeconds(5), NoteDuration = TimeSpan.FromSeconds(8);
 
     readonly Func<IGameMemory?> attach;
     readonly Func<int, IReadOnlyList<NetworkEndpoint>?> endpoints;
@@ -23,9 +23,8 @@ public sealed class GladiusTrainer : ITrainer
     ];
     IGameMemory? memory;
     GladiusGame? game;
-    string? refusal;
     string? easyStartNote;
-    DateTime nextAttach, nextGuardCheck, nextScan, easyStartNoteUntil;
+    DateTime nextAttach, nextIdentify, nextScan, easyStartNoteUntil;
 
     public GladiusTrainer() : this(() => GameMemory.TryAttach(ProcessName), NetworkEndpoints.List, DebugPanel.Toggle, () => DateTime.UtcNow, EasyStart.DefaultConfigPath) { }
 
@@ -75,8 +74,7 @@ public sealed class GladiusTrainer : ITrainer
 
     TrainerStatus TickGame(CheatValues values)
     {
-        if (values.TakeRequest("OpenDebugPanel")) toggleDebugPanel();
-        bool rescan = values.TakeRequest("Rescan"), give = values.TakeRequest("GiveResources");
+        bool openDebugPanel = values.TakeRequest("OpenDebugPanel"), rescan = values.TakeRequest("Rescan"), give = values.TakeRequest("GiveResources");
         if (memory is null || !memory.IsAlive)
         {
             Restore();
@@ -85,22 +83,26 @@ public sealed class GladiusTrainer : ITrainer
             nextAttach = now() + AttachInterval;
             memory = attach();
             if (memory is null) return new(TrainerState.Waiting, WaitingForGladius);
-            var build = GladiusBuild.Identify(memory);
-            game = build is null ? null : new GladiusGame(memory, build);
         }
-        if (game is null)
-            return new(TrainerState.Error, $"This Gladius version isn't supported. The trainer reads version {GladiusBuild.SupportedVersions}.");
 
-        if (now() >= nextGuardCheck)
-        {
-            refusal = SinglePlayerGuard.RefusalReason(endpoints(memory.ProcessId));
-            nextGuardCheck = now() + GuardInterval;
-        }
+        // every tick: a lobby hosted a moment ago must stop the very next write
+        string? refusal = SinglePlayerGuard.RefusalReason(endpoints(memory.ProcessId));
         if (refusal is not null)
         {
             ClearUnitHolds();
             return new(TrainerState.Error, refusal);
         }
+        if (openDebugPanel) toggleDebugPanel();
+
+        // a Gladius still starting can show an unreadable header, so identify again each second
+        if (game is null && now() >= nextIdentify)
+        {
+            nextIdentify = now() + AttachInterval;
+            var build = GladiusBuild.Identify(memory);
+            game = build is null ? null : new GladiusGame(memory, build);
+        }
+        if (game is null)
+            return new(TrainerState.Error, $"This Gladius version isn't supported. The trainer reads version {GladiusBuild.SupportedVersions}.");
 
         if (rescan || (!game.HasWorld && now() >= nextScan))
         {
@@ -126,8 +128,7 @@ public sealed class GladiusTrainer : ITrainer
         memory?.Close();
         memory = null;
         game = null;
-        refusal = null;
-        nextGuardCheck = nextScan = default;
+        nextIdentify = nextScan = default;
     }
 
     void ClearUnitHolds()
