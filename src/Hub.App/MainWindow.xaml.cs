@@ -53,8 +53,9 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { if (GlassBackdrop.TryApply(this)) Tint.Color = GlassTint; };
         Loaded += async (_, _) => await ShowUpdate(version);
 
-        var opened = new NavKey(openGameId ?? "", false);
-        Select(nav.ContainsKey(opened) ? opened : new NavKey(session.Trainers[0].GameId, false));
+        // a game id opens its trainer, or its mods page when it has no trainer
+        NavKey trainerPage = new(openGameId ?? "", false), modsPage = new(openGameId ?? "", true);
+        Select(nav.ContainsKey(trainerPage) ? trainerPage : nav.ContainsKey(modsPage) ? modsPage : new NavKey(session.Trainers[0].GameId, false));
     }
 
     internal void Select(NavKey key)

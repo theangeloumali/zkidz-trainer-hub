@@ -14,6 +14,7 @@ public sealed class GladiusTrainer : ITrainer
     readonly Action toggleDebugPanel;
     readonly Func<DateTime> now;
     readonly string configPath;
+    readonly Func<bool> isElevated;
     readonly (string Id, StatHold Hold)[] unitHolds =
     [
         ("GodMode", new(GladiusGame.UnitHitpoints)),
@@ -27,15 +28,16 @@ public sealed class GladiusTrainer : ITrainer
     string? easyStartNote;
     DateTime nextAttach, nextIdentify, nextScan, easyStartNoteUntil;
 
-    public GladiusTrainer() : this(() => GameMemory.TryAttach(ProcessName), NetworkEndpoints.List, DebugPanel.Toggle, () => DateTime.UtcNow, EasyStart.DefaultConfigPath) { }
+    public GladiusTrainer() : this(() => GameMemory.TryAttach(ProcessName), NetworkEndpoints.List, DebugPanel.Toggle, () => DateTime.UtcNow, EasyStart.DefaultConfigPath, () => Environment.IsPrivilegedProcess) { }
 
-    internal GladiusTrainer(Func<IGameMemory?> attach, Func<int, IReadOnlyList<NetworkEndpoint>?> endpoints, Action toggleDebugPanel, Func<DateTime> now, string configPath)
+    internal GladiusTrainer(Func<IGameMemory?> attach, Func<int, IReadOnlyList<NetworkEndpoint>?> endpoints, Action toggleDebugPanel, Func<DateTime> now, string configPath, Func<bool> isElevated)
     {
         this.attach = attach;
         this.endpoints = endpoints;
         this.toggleDebugPanel = toggleDebugPanel;
         this.now = now;
         this.configPath = configPath;
+        this.isElevated = isElevated;
     }
 
     public string GameId => "gladius";
@@ -66,8 +68,8 @@ public sealed class GladiusTrainer : ITrainer
         var status = TickGame(values);
         if (preset is not null)
         {
-            // memory is null only when attach found no Gladius process
-            easyStartNote = memory is null ? EasyStart.Apply(configPath, preset) : EasyStart.CloseGladiusFirst;
+            // memory is null only when attach found no Gladius process; an elevated write to Documents could follow a planted link
+            easyStartNote = isElevated() ? EasyStart.NotAsAdministrator : memory is null ? EasyStart.Apply(configPath, preset) : EasyStart.CloseGladiusFirst;
             easyStartNoteUntil = now() + NoteDuration;
         }
         return easyStartNote is not null && now() < easyStartNoteUntil ? status with { Activity = easyStartNote } : status;
@@ -119,11 +121,14 @@ public sealed class GladiusTrainer : ITrainer
     }
 
     // Checked every tick; once multiplayer is seen the trainer stays off for this Gladius process.
+    // An unreadable socket table refuses only that tick; real multiplayer sockets latch.
     string? Refusal()
     {
-        refusal ??= SinglePlayerGuard.RefusalReason(endpoints(memory!.ProcessId)) is { } reason ? reason + " Restart Gladius to use the trainer again." : null;
-        if (refusal is not null) ClearUnitHolds();
-        return refusal;
+        var sockets = endpoints(memory!.ProcessId);
+        string? reason = refusal ?? SinglePlayerGuard.RefusalReason(sockets);
+        if (refusal is null && reason is not null && sockets is not null) refusal = reason += " Restart Gladius to use the trainer again.";
+        if (reason is not null) ClearUnitHolds();
+        return reason;
     }
 
     public void Restore()

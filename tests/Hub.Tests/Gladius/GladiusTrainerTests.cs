@@ -13,7 +13,7 @@ public static class GladiusTrainerTests
         public IReadOnlyList<NetworkEndpoint>? Sockets = SinglePlayerSockets;
         public DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
         public int DebugPanelOpens, AttachCalls;
-        public bool Running = true;
+        public bool Running = true, Elevated;
         public readonly string ConfigPath = Path.Combine(Path.GetTempPath(), "hub-tests", Guid.NewGuid().ToString("N"), "Gladius.xml");
         public readonly GladiusTrainer Trainer;
         public readonly CheatValues Values;
@@ -25,7 +25,7 @@ public static class GladiusTrainerTests
             {
                 AttachCalls++;
                 return Running ? Game.Memory : null;
-            }, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath);
+            }, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath, () => Elevated);
             Values = CheatValues.FromDefaults(Trainer.Definitions);
         }
 
@@ -302,6 +302,24 @@ public static class GladiusTrainerTests
         var status = harness.Tick();
         Check.Equal(LobbyConfig, File.ReadAllText(harness.ConfigPath), "config untouched");
         Check.True(status.Activity?.Contains("Close Gladius") == true, "note: " + status.Activity);
+    }
+
+    public static void TestEasyStartIsRefusedWhileTheHubRunsAsAdministrator()
+    {
+        var harness = ClosedGameWithConfig(LobbyConfig);
+        harness.Elevated = true;
+        harness.Values.Request("EasyStartRich");
+        var status = harness.Tick();
+        Check.Equal(LobbyConfig, File.ReadAllText(harness.ConfigPath), "config untouched");
+        Check.True(status.Activity?.Contains("administrator") == true, "note: " + status.Activity);
+    }
+
+    public static void TestAnUnreadableSocketTableRefusesOnlyUntilItReadsAgain()
+    {
+        var harness = new Harness { Sockets = null };
+        Check.Equal(TrainerState.Error, harness.Tick().State, "unreadable");
+        harness.Sockets = SinglePlayerSockets;
+        Check.True(harness.Tick().State != TrainerState.Error, "single-player again");
     }
 
     public static void TestEasyStartIsRefusedForAGladiusThatJustStarted()

@@ -10,6 +10,7 @@ internal static class EasyStart
     internal sealed record Preset(string Title, string Description, int StartingResource, int ResearchCost, int ResearchedTechnologyTier);
 
     public const string CloseGladiusFirst = "Close Gladius first: while it runs it writes its own settings back over Easy Start.";
+    public const string NotAsAdministrator = "Easy Start is off while the hub runs as administrator. Restart the hub normally to use it.";
     const string ConfigMissing = "Gladius settings not found. Start Gladius once and open New Game, then try again.";
 
     // lobby scale 0-6 = 25%, 50%, 75%, 100% (Medium), 150%, 200%, 300%
