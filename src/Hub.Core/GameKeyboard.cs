@@ -6,13 +6,15 @@ namespace Hub.Core;
 /// <summary>Sends real key presses to a game window (SendInput), for trainers that drive a game's own UI.</summary>
 public static class GameKeyboard {
   const uint KeyUp = 0x0002, Unicode = 0x0004;
+  const int SwRestore = 9;
 
-  // Windows only lets the foreground thread hand focus over, so borrow its input queue for the call.
+  // Windows only lets the foreground thread hand focus over; trainers call from a worker thread, so it borrows that thread's input queue.
   public static bool BringForward(IntPtr window) {
-    uint target = GetWindowThreadProcessId(window, IntPtr.Zero), current = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
-    bool attached = target != current && AttachThreadInput(current, target, true);
+    uint self = GetCurrentThreadId(), foreground = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+    bool attached = self != foreground && AttachThreadInput(self, foreground, true);
+    if (IsIconic(window)) ShowWindow(window, SwRestore);
     bool ok = SetForegroundWindow(window);
-    if (attached) AttachThreadInput(current, target, false);
+    if (attached) AttachThreadInput(self, foreground, false);
     return ok;
   }
 
@@ -22,12 +24,22 @@ public static class GameKeyboard {
     try {
       var game = running.FirstOrDefault();
       if (game == null || game.MainWindowHandle == IntPtr.Zero || !BringForward(game.MainWindowHandle)) return false;
+      // activation is asynchronous and a busy game can take well over 150 ms; keys must not land in another app
+      IntPtr window = game.MainWindowHandle;
+      if (!WaitUntil(() => GetForegroundWindow() == window, 1500, Thread.Sleep)) return false;
       Thread.Sleep(150);
-      // the user may switch away during the settle; keys must not land in another app
-      return GetForegroundWindow() == game.MainWindowHandle;
+      return GetForegroundWindow() == window;
     } finally {
       foreach (var process in running) process.Dispose();
     }
+  }
+
+  internal static bool WaitUntil(Func<bool> ready, int timeoutMs, Action<int> sleep) {
+    for (int waited = 0; !ready(); waited += 25) {
+      if (waited >= timeoutMs) return false;
+      sleep(25);
+    }
+    return true;
   }
 
   /// <summary>A chord: every key down in order, then up in reverse (Press(Ctrl, D) is Ctrl+D).</summary>
@@ -62,4 +74,7 @@ public static class GameKeyboard {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 }

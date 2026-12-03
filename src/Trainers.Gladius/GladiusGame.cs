@@ -16,7 +16,8 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
     static readonly (int Value, int FactionUses)[] Stockpiles =
         [(0x378, 0x1d9), (0x388, 0x210), (0x398, 0x220), (0x3e8, 0x250), (0x3f8, 0x290), (0x418, 0x2c0), (0x428, 0x2d0)];
 
-    readonly long worldVtable = memory.ModuleBase + build.WorldVtableRva;
+    static readonly byte[] FiveByteNop = [0x0f, 0x1f, 0x44, 0x00, 0x00];
+    readonly long worldVtable = memory.ModuleBase + build.WorldVtableRva, achievementsCall = memory.ModuleBase + build.AchievementsCallRva;
     long world;
 
     // a World being torn down keeps its vtable a moment after its players are gone
@@ -34,6 +35,17 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
         });
         world = candidates.FirstOrDefault(candidate => Controller(candidate) != 0);
         return world != 0;
+    }
+
+    /// <summary>Skips the call that turns achievements off when the Debug Panel opens; bytes other than the known call are left alone.</summary>
+    public void KeepAchievementsOn()
+    {
+        if (memory.Read(achievementsCall, 5).AsSpan().SequenceEqual(build.AchievementsCall)) memory.Write(achievementsCall, FiveByteNop);
+    }
+
+    public void RestoreAchievementsCheck()
+    {
+        if (memory.Read(achievementsCall, 5).AsSpan().SequenceEqual(FiveByteNop)) memory.Write(achievementsCall, build.AchievementsCall);
     }
 
     public void TopUpResources(double amount)

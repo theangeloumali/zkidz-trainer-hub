@@ -13,7 +13,7 @@ public static class GladiusTrainerTests
         public IReadOnlyList<NetworkEndpoint>? Sockets = SinglePlayerSockets;
         public DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
         public int DebugPanelOpens, AttachCalls;
-        public bool Running = true, Elevated;
+        public bool Running = true, Elevated, AchievementsCallSkippedAtOpen;
         public readonly string ConfigPath = Path.Combine(Path.GetTempPath(), "hub-tests", Guid.NewGuid().ToString("N"), "Gladius.xml");
         public readonly GladiusTrainer Trainer;
         public readonly CheatValues Values;
@@ -25,7 +25,11 @@ public static class GladiusTrainerTests
             {
                 AttachCalls++;
                 return Running ? Game.Memory : null;
-            }, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath, () => Elevated);
+            }, _ => Sockets, () =>
+            {
+                DebugPanelOpens++;
+                AchievementsCallSkippedAtOpen = Game.AchievementsCallSkipped;
+            }, () => Now, ConfigPath, () => Elevated);
             Values = CheatValues.FromDefaults(Trainer.Definitions);
         }
 
@@ -177,10 +181,11 @@ public static class GladiusTrainerTests
         var game = harness.Game;
         long unit = game.AddUnit(game.You);
         harness.Tick();
+        int writes = game.Memory.Writes;
         game.SetUnit(unit, hitpoints: 1, movement: 0, actionPoints: 0, morale: 0);
         harness.Tick();
         Check.Equal(1.0, game.Hitpoints(unit), "hitpoints");
-        Check.Equal(0, game.Memory.Writes, "writes");
+        Check.Equal(writes, game.Memory.Writes, "writes");
     }
 
     public static void TestANewGameIsFoundAgain()
@@ -207,11 +212,10 @@ public static class GladiusTrainerTests
         var harness = new Harness();
         harness.Values.Set("InfiniteResources", 1);
         harness.Tick();
-        int writes = harness.Game.Memory.Writes;
         harness.Game.SetResource(harness.Game.YourResources, "requisitions", 0);
         harness.Sockets = [new(true, NetworkEndpoint.TcpListen, 0)];
         Check.Equal(TrainerState.Error, harness.Tick().State, "state");
-        Check.Equal(writes + 0, harness.Game.Memory.Writes, "writes after hosting");
+        Check.Equal(0.0, harness.Game.Resource(harness.Game.YourResources, "requisitions"), "not topped up after hosting");
     }
 
     public static void TestABuildReadBeforeTheGameWasReadyIsIdentifiedOnRetry()
@@ -220,6 +224,42 @@ public static class GladiusTrainerTests
         Check.Equal(TrainerState.Error, harness.Tick().State, "unknown header while loading");
         harness.Game.Memory.Poke(FakeGladius.ModuleBase + 0x100 + 8, BitConverter.GetBytes(FakeGladius.Timestamp));
         Check.True(harness.Tick(1).State != TrainerState.Error, "identified once the header is readable");
+    }
+
+    public static void TestTheDebugPanelOpensWithAchievementsKeptOn()
+    {
+        var harness = new Harness();
+        harness.Values.Request("OpenDebugPanel");
+        harness.Tick();
+        Check.Equal(1, harness.DebugPanelOpens, "opens");
+        Check.True(harness.AchievementsCallSkippedAtOpen, "disableAchievements call skipped before Ctrl+D");
+    }
+
+    public static void TestClosingTheTrainerPutsTheAchievementCheckBack()
+    {
+        var harness = new Harness();
+        harness.Tick();
+        Check.True(harness.Game.AchievementsCallSkipped, "skipped while attached");
+        harness.Trainer.Restore();
+        Check.True(harness.Game.AchievementsCallIntact, "original call restored");
+    }
+
+    public static void TestMultiplayerPutsTheAchievementCheckBack()
+    {
+        var harness = new Harness();
+        harness.Tick();
+        harness.Sockets = [new(true, NetworkEndpoint.TcpListen, 0)];
+        harness.Tick();
+        Check.True(harness.Game.AchievementsCallIntact, "original call restored in multiplayer");
+    }
+
+    public static void TestUnexpectedBytesAtTheAchievementCallAreLeftAlone()
+    {
+        var game = new FakeGladius();
+        byte[] other = [0x90, 0x90, 0x90, 0x90, 0xc3];
+        game.Memory.Poke(FakeGladius.AchievementsCall, other);
+        new Harness(game).Tick();
+        Check.True(game.Memory.Read(FakeGladius.AchievementsCall, 5).SequenceEqual(other), "not patched");
     }
 
     public static void TestTheDebugPanelIsNotOpenedOnAnUnknownBuild()

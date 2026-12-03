@@ -8,6 +8,9 @@ internal sealed class FakeGladius
 {
     public const long ModuleBase = 0x140000000;
     public const uint Timestamp = 0x6a78519d, SizeOfImage = 0xcd2000;
+    // DebugPanel::setVisible's call to WorldHUD::disableAchievements, and the 5-byte NOP that skips it
+    public const long AchievementsCall = ModuleBase + 0xb2530;
+    public static readonly byte[] AchievementsCallBytes = [0xe8, 0x8b, 0x9e, 0x03, 0x00], FiveByteNop = [0x0f, 0x1f, 0x44, 0x00, 0x00];
     public readonly FakeGameMemory Memory = new(ModuleBase);
     public long World = 0x20000000, You = 0x21000000, Ai = 0x21100000, YourResources = 0x22000000, AiResources = 0x22100000;
     public long YourFaction = 0x23000000, AiFaction = 0x23100000;
@@ -20,6 +23,7 @@ internal sealed class FakeGladius
         Memory.Poke(ModuleBase + 0x3c, BitConverter.GetBytes(0x100));
         Memory.Poke(ModuleBase + 0x100 + 8, BitConverter.GetBytes(timestamp));
         Memory.Poke(ModuleBase + 0x100 + 0x50, BitConverter.GetBytes(SizeOfImage));
+        Memory.Poke(AchievementsCall, AchievementsCallBytes);
         BuildWorld(World);
         foreach (var (player, resources, faction) in new[] { (You, YourResources, YourFaction), (Ai, AiResources, AiFaction) })
         {
@@ -78,6 +82,9 @@ internal sealed class FakeGladius
         Memory.PokeDouble(unit + 0x100, actionPoints);
         Memory.PokeDouble(unit + 0x1e0, morale);
     }
+
+    public bool AchievementsCallSkipped => Memory.Read(AchievementsCall, 5).SequenceEqual(FiveByteNop);
+    public bool AchievementsCallIntact => Memory.Read(AchievementsCall, 5).SequenceEqual(AchievementsCallBytes);
 
     public double Hitpoints(long unit) => Memory.Double(unit + 0x1a8);
     public double Movement(long unit) => Memory.Double(unit + 0x1f0);

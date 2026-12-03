@@ -45,7 +45,7 @@ public sealed class GladiusTrainer : ITrainer
 
     public IReadOnlyList<CheatDefinition> Definitions { get; } =
     [
-        new ActionCheat("OpenDebugPanel", "Debug Panel", "The game's own editor (Ctrl+D): add units, buildings, upgrades and resources, finish actions, lift the fog of war. Turns achievements off for that game.", "In-game editor", "Open / Close"),
+        new ActionCheat("OpenDebugPanel", "Debug Panel", "The game's own editor (Ctrl+D): add units, buildings, upgrades and resources, finish actions, lift the fog of war. Achievements stay on while the hub is running; Ctrl+D without the hub still turns them off.", "In-game editor", "Open / Close"),
         new ToggleCheat("InfiniteResources", "Infinite resources", "Each resource your faction uses, research included, is refilled to the amount when it falls under half. The resource bar shows it after the next change.", "Economy", false),
         new SliderCheat("ResourceAmount", "Amount", "What Infinite resources refills to and Give adds.", "Economy", 1000, 1_000_000, 1000, 100_000, ""),
         new ActionCheat("GiveResources", "Give resources now", "Adds the amount once to every resource your faction uses.", "Economy", "Give"),
@@ -100,6 +100,7 @@ public sealed class GladiusTrainer : ITrainer
         }
         if (game is null)
             return new(TrainerState.Error, $"This Gladius version isn't supported. The trainer reads version {GladiusBuild.SupportedVersions}.");
+        game.KeepAchievementsOn();
         if (openDebugPanel) toggleDebugPanel();
 
         if (rescan || (!game.HasWorld && now() >= nextScan))
@@ -135,13 +136,18 @@ public sealed class GladiusTrainer : ITrainer
         var sockets = endpoints(memory!.ProcessId);
         string? reason = refusal ?? SinglePlayerGuard.RefusalReason(sockets);
         if (refusal is null && reason is not null && sockets is not null) refusal = reason += " Restart Gladius to use the trainer again.";
-        if (reason is not null) ClearUnitHolds();
+        if (reason is not null)
+        {
+            ClearUnitHolds();
+            game?.RestoreAchievementsCheck();
+        }
         return reason;
     }
 
     public void Restore()
     {
         ClearUnitHolds();
+        if (memory?.IsAlive == true) game?.RestoreAchievementsCheck();
         memory?.Close();
         memory = null;
         game = null;
