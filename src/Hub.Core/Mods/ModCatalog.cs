@@ -47,5 +47,14 @@ public static class ModCatalog
         new("gladius-cheat-pack", "Cheat Pack", "gladius",
             "Free operations for every faction, once per turn: Resource Drop (+5,000 of each resource), Deep Strike (an elite squad on an empty tile) and Field Promotion (+1 level). Start a new game after installing; saves made with it won't load without it.",
             [new ExtractStep("mod", HubPackage("gladius-cheat-pack", "d06a9cc956709f4d82e1537bf83346abcb802e68efad30c3dfabb6186d328d51", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
+        new("gladius-full-squads", "Full Squads", "gladius",
+            "Infantry squads field 60% more models in their vanilla formation; squad HP and firepower stay at vanilla. Giant infantry keeps its size. Start a new game after installing; saves made with it won't load without it.",
+            [new ExtractStep("mod", HubPackage("gladius-full-squads", "d1eef43491a9e0529a5b54ef0b91087083160b025e18a7c4f992c3e289540d2b", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
+        new("gladius-armoured-squadrons", "Armoured Squadrons", "gladius",
+            "Battle tanks up to Leman Russ size deploy as squadrons of three with vanilla HP and firepower in total. Start a new game after installing; saves made with it won't load without it.",
+            [new ExtractStep("mod", HubPackage("gladius-armoured-squadrons", "807ba7ea9cb8ef5f76dd581f9b097a9270063b0b02d12c08ed6fb39b70608995", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
+        new("gladius-reinforce-squad", "Reinforce Squad", "gladius",
+            "Damaged squads get a Reinforce action that adds one model back for the price of one model. Start a new game after installing; saves made with it won't load without it.",
+            [new ExtractStep("mod", HubPackage("gladius-reinforce-squad", "ba2abd67e40b634dd9ab465bcdbc90a4bcc46ac0fb381b2a1319164bb7a8dfbd", GladiusPackagesTag), _ => DocumentsMods(GladiusFolder, "Mods"))]),
     ];
 }
