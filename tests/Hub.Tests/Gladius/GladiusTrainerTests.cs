@@ -14,13 +14,14 @@ public static class GladiusTrainerTests
         public DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
         public int DebugPanelOpens;
         public bool Running = true;
+        public readonly string ConfigPath = Path.Combine(Path.GetTempPath(), "hub-tests", Guid.NewGuid().ToString("N"), "Gladius.xml");
         public readonly GladiusTrainer Trainer;
         public readonly CheatValues Values;
 
         public Harness(FakeGladius? game = null)
         {
             if (game is not null) Game = game;
-            Trainer = new GladiusTrainer(() => Running ? Game.Memory : null, _ => Sockets, () => DebugPanelOpens++, () => Now);
+            Trainer = new GladiusTrainer(() => Running ? Game.Memory : null, _ => Sockets, () => DebugPanelOpens++, () => Now, ConfigPath);
             Values = CheatValues.FromDefaults(Trainer.Definitions);
         }
 
@@ -189,6 +190,68 @@ public static class GladiusTrainerTests
         harness.Tick();
         harness.Tick();
         Check.Equal(1, harness.DebugPanelOpens, "opens");
+    }
+
+    const string LobbyConfig = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <configuration>
+        	<entry name="Audio/MasterVolume" value="1.0"/>
+        	<entry name="World/Pace" value="2"/>
+        	<entry name="World/ResearchCost" value="2"/>
+        	<entry name="World/ResearchedTechnologyTier" value="0"/>
+        	<entry name="World/StartingResource" value="2"/>
+        </configuration>
+        """;
+
+    static Harness ClosedGameWithConfig(string config)
+    {
+        var harness = new Harness { Running = false };
+        Directory.CreateDirectory(Path.GetDirectoryName(harness.ConfigPath)!);
+        File.WriteAllText(harness.ConfigPath, config);
+        return harness;
+    }
+
+    public static void TestEasyStartWritesThePresetWhileGladiusIsClosed()
+    {
+        var harness = ClosedGameWithConfig(LobbyConfig);
+        harness.Values.Request("EasyStartRich");
+        var status = harness.Tick();
+        string expected = LobbyConfig.Replace("StartingResource\" value=\"2", "StartingResource\" value=\"4");
+        Check.Equal(expected, File.ReadAllText(harness.ConfigPath), "only StartingResource changes");
+        Check.True(status.Activity?.Contains("Rich start") == true, "note: " + status.Activity);
+        Check.True(harness.Tick(seconds: 10).Activity is null, "note fades");
+    }
+
+    public static void TestEasyStartHighTechSetsEveryLobbyValue()
+    {
+        var harness = ClosedGameWithConfig(LobbyConfig.Replace("StartingResource\" value=\"2", "StartingResource\" value=\"4"));
+        harness.Values.Request("EasyStartHighTech");
+        harness.Tick();
+        string text = File.ReadAllText(harness.ConfigPath);
+        Check.True(text.Contains("StartingResource\" value=\"2\""), "resources back to standard");
+        Check.True(text.Contains("ResearchedTechnologyTier\" value=\"3\""), "tier 3");
+    }
+
+    public static void TestEasyStartIsRefusedWhileGladiusRuns()
+    {
+        var harness = ClosedGameWithConfig(LobbyConfig);
+        harness.Running = true;
+        harness.Values.Request("EasyStartRich");
+        var status = harness.Tick();
+        Check.Equal(LobbyConfig, File.ReadAllText(harness.ConfigPath), "config untouched");
+        Check.True(status.Activity?.Contains("Close Gladius") == true, "note: " + status.Activity);
+    }
+
+    public static void TestEasyStartReportsAMissingConfig()
+    {
+        var missing = new Harness { Running = false };
+        missing.Values.Request("EasyStartRich");
+        Check.True(missing.Tick().Activity?.Contains("Start Gladius once") == true, "no file");
+
+        var partial = ClosedGameWithConfig("<configuration/>");
+        partial.Values.Request("EasyStartRich");
+        Check.True(partial.Tick().Activity?.Contains("Start Gladius once") == true, "no lobby entries");
+        Check.Equal("<configuration/>", File.ReadAllText(partial.ConfigPath), "partial file untouched");
     }
 
     public static void TestRestoreReleasesTheGame()

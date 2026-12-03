@@ -117,7 +117,7 @@ public static class ModServiceTests
     public static void TestTheCatalogPinsEveryPackageAndCoversEveryMod()
     {
         var mods = ModCatalog.All;
-        Check.Equal("civ7,humankind,anno1800,anno117,gladius,gladius,gladius,gladius,gladius", string.Join(",", mods.Select(mod => mod.GameId)), "games");
+        Check.Equal("civ7,humankind,anno1800,anno117,gladius,gladius,gladius,gladius,gladius,gladius,gladius,gladius,gladius", string.Join(",", mods.Select(mod => mod.GameId)), "games");
         var loader = mods.Single(mod => mod.GameId == "humankind").Steps.OfType<ExtractStep>().First().Source;
         Check.Equal("6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755", loader.PinnedSha256, "BepInEx pin");
         foreach (var source in mods.SelectMany(mod => mod.Steps).Select(step => step.Source))
