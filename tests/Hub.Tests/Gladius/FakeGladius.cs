@@ -16,6 +16,7 @@ internal sealed class FakeGladius
 
     public FakeGladius(uint timestamp = Timestamp)
     {
+        Memory.Poke(ModuleBase, "MZ"u8.ToArray());
         Memory.Poke(ModuleBase + 0x3c, BitConverter.GetBytes(0x100));
         Memory.Poke(ModuleBase + 0x100 + 8, BitConverter.GetBytes(timestamp));
         Memory.Poke(ModuleBase + 0x100 + 0x50, BitConverter.GetBytes(SizeOfImage));

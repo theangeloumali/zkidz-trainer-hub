@@ -19,7 +19,8 @@ internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
     readonly long worldVtable = memory.ModuleBase + build.WorldVtableRva;
     long world;
 
-    public bool HasWorld => world != 0 && memory.Pointer(world) == worldVtable;
+    // a World being torn down keeps its vtable a moment after its players are gone
+    public bool HasWorld => world != 0 && memory.Pointer(world) == worldVtable && Controller(world) != 0;
 
     /// <summary>One heap scan for the World vtable; a candidate counts only if its controller points back at it.</summary>
     public bool FindWorld()

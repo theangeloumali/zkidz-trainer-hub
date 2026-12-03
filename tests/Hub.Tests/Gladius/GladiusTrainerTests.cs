@@ -244,6 +244,23 @@ public static class GladiusTrainerTests
         Check.Equal(0, harness.Game.Memory.Writes, "writes");
     }
 
+    public static void TestAWorldWhoseControllerIsGoneIsLookedForAgain()
+    {
+        var harness = new Harness();
+        Check.Equal(TrainerState.Active, harness.Tick().State, "active");
+        harness.Game.Memory.Poke(harness.Game.World + 0x68, BitConverter.GetBytes(7));
+        Check.Equal(TrainerState.Waiting, harness.Tick(6).State, "torn-down world");
+    }
+
+    public static void TestAnUnreadableProcessIsNotCalledAnUnsupportedVersion()
+    {
+        var game = new FakeGladius();
+        game.Memory.Poke(FakeGladius.ModuleBase, [0, 0]);
+        var status = new Harness(game).Tick();
+        Check.Equal(TrainerState.Error, status.State, "state");
+        Check.True(status.Detail.Contains("administrator"), status.Detail);
+    }
+
     public static void TestOpenDebugPanelSendsTheKeyOncePerPress()
     {
         var harness = new Harness();

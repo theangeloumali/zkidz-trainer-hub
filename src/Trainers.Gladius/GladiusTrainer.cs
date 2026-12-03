@@ -90,6 +90,8 @@ public sealed class GladiusTrainer : ITrainer
         if (Refusal() is { } refusal) return new(TrainerState.Error, refusal);
 
         // a Gladius still starting can show an unreadable header, so identify again each second
+        if (!ShowsPeHeader(memory))
+            return new(TrainerState.Error, "Gladius's memory can't be read. If Gladius runs as administrator, start the hub as administrator too.");
         if (game is null && now() >= nextIdentify)
         {
             nextIdentify = now() + AttachInterval;
@@ -121,6 +123,13 @@ public sealed class GladiusTrainer : ITrainer
     }
 
     // Checked every tick; once multiplayer is seen the trainer stays off for this Gladius process.
+    // Access denied reads as zeros (or throws on MainModule), which must not look like an unknown version.
+    static bool ShowsPeHeader(IGameMemory memory)
+    {
+        try { return memory.Read(memory.ModuleBase, 2) is [(byte)'M', (byte)'Z']; }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; }
+    }
+
     // An unreadable socket table refuses only that tick; real multiplayer sockets latch.
     string? Refusal()
     {

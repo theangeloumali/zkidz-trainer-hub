@@ -23,7 +23,8 @@ public static class GameKeyboard {
       var game = running.FirstOrDefault();
       if (game == null || game.MainWindowHandle == IntPtr.Zero || !BringForward(game.MainWindowHandle)) return false;
       Thread.Sleep(150);
-      return true;
+      // the user may switch away during the settle; keys must not land in another app
+      return GetForegroundWindow() == game.MainWindowHandle;
     } finally {
       foreach (var process in running) process.Dispose();
     }
