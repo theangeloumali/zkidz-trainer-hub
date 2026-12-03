@@ -12,5 +12,6 @@
     <ProjectReference Include="..\..\src\Trainers.Dow4\Trainers.Dow4.csproj" />
     <ProjectReference Include="..\..\src\Trainers.CoH3\Trainers.CoH3.csproj" />
     <ProjectReference Include="..\..\src\Trainers.Rotr\Trainers.Rotr.csproj" />
+    <ProjectReference Include="..\..\src\Trainers.Gladius\Trainers.Gladius.csproj" />
   </ItemGroup>
 </Project>

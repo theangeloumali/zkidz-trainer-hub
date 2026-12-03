@@ -1,0 +1,83 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using Hub.Core;
+
+namespace Trainers.Gladius;
+
+/// <summary>The running game's World, your player, your stockpiles and your units (offsets from Gladius.pdb).</summary>
+internal sealed class GladiusGame(IGameMemory memory, GladiusBuild build)
+{
+    const int WorldControllerIndex = 0x68, WorldPlayers = 0x418, WorldUnits = 0x520, VectorBegin = 8, VectorEnd = 0x10;
+    const int PlayerWorld = 0x20, PlayerFaction = 0xc8, PlayerResources = 0x328, UnitOwner = 0xb8;
+    const int MaxPlayers = 16, MaxUnits = 100_000;
+    public const int UnitActionPoints = 0x100, UnitHitpoints = 0x1a8, UnitMorale = 0x1e0, UnitMovement = 0x1f0;
+
+    // Each stockpile (a double in PlayerResources) and the Faction byte its setter checks before writing it.
+    static readonly (int Value, int FactionUses)[] Stockpiles =
+        [(0x378, 0x1d9), (0x388, 0x210), (0x398, 0x220), (0x3e8, 0x250), (0x3f8, 0x290), (0x418, 0x2c0), (0x428, 0x2d0)];
+
+    readonly long worldVtable = memory.ModuleBase + build.WorldVtableRva;
+    long world;
+
+    public IGameMemory Memory => memory;
+    public bool HasWorld => world != 0 && memory.Pointer(world) == worldVtable;
+
+    /// <summary>One heap scan for the World vtable; a candidate counts only if its controller points back at it.</summary>
+    public bool FindWorld()
+    {
+        var candidates = new ConcurrentBag<long>();
+        memory.ScanHeapParallel((start, bytes) =>
+        {
+            var words = MemoryMarshal.Cast<byte, long>(bytes);
+            for (int index = 0; index < words.Length; index++)
+                if (words[index] == worldVtable) candidates.Add(start + 8L * index);
+        });
+        world = candidates.FirstOrDefault(candidate => Controller(candidate) != 0);
+        return world != 0;
+    }
+
+    public void TopUpResources(double amount)
+    {
+        foreach (long stockpile in UsedStockpiles())
+            if (memory.Double(stockpile) < amount / 2) memory.WriteDouble(stockpile, amount);
+    }
+
+    public void AddResources(double amount)
+    {
+        foreach (long stockpile in UsedStockpiles()) memory.WriteDouble(stockpile, memory.Double(stockpile) + amount);
+    }
+
+    public HashSet<long> YourUnits()
+    {
+        long player = Controller(world), units = player == 0 ? 0 : memory.Pointer(world + WorldUnits);
+        var yours = new HashSet<long>();
+        if (units == 0) return yours;
+        long begin = memory.Pointer(units + VectorBegin), count = (memory.Pointer(units + VectorEnd) - begin) / 8;
+        if (count <= 0 || count > MaxUnits) return yours;
+        var slots = MemoryMarshal.Cast<byte, long>(memory.Read(begin, (int)count * 8));
+        foreach (long unit in slots)
+            if (unit != 0 && memory.Pointer(unit + UnitOwner) == player) yours.Add(unit);
+        return yours;
+    }
+
+    IEnumerable<long> UsedStockpiles()
+    {
+        long player = Controller(world);
+        long resources = player == 0 ? 0 : memory.Pointer(player + PlayerResources), faction = player == 0 ? 0 : memory.Pointer(player + PlayerFaction);
+        if (resources == 0 || faction == 0) yield break;
+        foreach (var stockpile in Stockpiles)
+            if (memory.Byte(faction + stockpile.FactionUses) != 0) yield return resources + stockpile.Value;
+    }
+
+    // World::getController: players[controllerIndex], checked to point back at this World.
+    long Controller(long candidate)
+    {
+        long players = candidate == 0 ? 0 : memory.Pointer(candidate + WorldPlayers);
+        if (players == 0) return 0;
+        long begin = memory.Pointer(players + VectorBegin), count = (memory.Pointer(players + VectorEnd) - begin) / 8;
+        int index = memory.Int(candidate + WorldControllerIndex);
+        if (count < 1 || count > MaxPlayers || index < 0 || index >= count) return 0;
+        long player = memory.Pointer(begin + 8L * index);
+        return player != 0 && memory.Pointer(player + PlayerWorld) == candidate ? player : 0;
+    }
+}

@@ -1,0 +1,201 @@
+using Hub.Core;
+using Trainers.Gladius;
+
+namespace Hub.Tests.Gladius;
+
+public static class GladiusTrainerTests
+{
+    static readonly NetworkEndpoint[] SinglePlayerSockets = [new(true, 0, 0), new(true, 8, 443)];
+
+    sealed class Harness
+    {
+        public FakeGladius Game = new();
+        public IReadOnlyList<NetworkEndpoint>? Sockets = SinglePlayerSockets;
+        public DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
+        public int DebugPanelOpens;
+        public bool Running = true;
+        public readonly GladiusTrainer Trainer;
+        public readonly CheatValues Values;
+
+        public Harness(FakeGladius? game = null)
+        {
+            if (game is not null) Game = game;
+            Trainer = new GladiusTrainer(() => Running ? Game.Memory : null, _ => Sockets, () => DebugPanelOpens++, () => Now);
+            Values = CheatValues.FromDefaults(Trainer.Definitions);
+        }
+
+        public TrainerStatus Tick(double seconds = 0.25)
+        {
+            Now = Now.AddSeconds(seconds);
+            return Trainer.Tick(Values);
+        }
+    }
+
+    public static void TestKnownBuildIsIdentifiedFromThePeHeader()
+    {
+        Check.Equal("1.18.3", GladiusBuild.Identify(new FakeGladius().Memory)?.Version, "1.18.3 header");
+        Check.True(GladiusBuild.Identify(new FakeGladius(timestamp: 0x12345678).Memory) is null, "unknown timestamp");
+    }
+
+    public static void TestUnknownBuildIsRefusedAndNothingIsWritten()
+    {
+        var harness = new Harness(new FakeGladius(timestamp: 0x12345678));
+        harness.Values.Set("InfiniteResources", 1);
+        var status = harness.Tick();
+        Check.Equal(TrainerState.Error, status.State, "state");
+        Check.True(status.Detail.Contains("1.18.3"), "names the supported version: " + status.Detail);
+        Check.Equal(0, harness.Game.Memory.Writes, "writes");
+    }
+
+    public static void TestNoGameWaitsForGladius()
+    {
+        var harness = new Harness { Running = false };
+        Check.Equal(TrainerState.Waiting, harness.Tick().State, "state");
+    }
+
+    public static void TestGuardAllowsTheSinglePlayerSockets()
+    {
+        Check.True(SinglePlayerGuard.RefusalReason(SinglePlayerSockets) is null, "Bound socket + HTTPS update check");
+        Check.True(SinglePlayerGuard.RefusalReason([]) is null, "no sockets");
+    }
+
+    public static void TestGuardRefusesAHostedLobby()
+    {
+        // what a hosted lobby showed on 1.18.3: Listen 6120, masterserver :6120, and UDP sockets
+        NetworkEndpoint[] lobby = [.. SinglePlayerSockets, new(true, NetworkEndpoint.TcpListen, 0), new(true, NetworkEndpoint.TcpEstablished, 6120), new(false, 0, 0)];
+        Check.True(SinglePlayerGuard.RefusalReason(lobby) is not null, "lobby");
+        Check.True(SinglePlayerGuard.RefusalReason([new(true, NetworkEndpoint.TcpEstablished, 6120)]) is not null, "joined game");
+        Check.True(SinglePlayerGuard.RefusalReason([new(false, 0, 0)]) is not null, "UDP left over from a lobby");
+        Check.True(SinglePlayerGuard.RefusalReason(null) is not null, "unreadable socket table");
+    }
+
+    public static void TestMultiplayerSocketsStopEveryWrite()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Sockets = [new(true, NetworkEndpoint.TcpListen, 0)];
+        var status = harness.Tick();
+        Check.Equal(TrainerState.Error, status.State, "state");
+        Check.True(status.Detail.Contains("ultiplayer"), status.Detail);
+        Check.Equal(0, harness.Game.Memory.Writes, "writes");
+    }
+
+    public static void TestInfiniteResourcesTopsUpOnlyTheResourcesYourFactionUses()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Values.Set("ResourceAmount", 50000);
+        var status = harness.Tick();
+        Check.Equal(TrainerState.Active, status.State, "state " + status.Detail);
+        var game = harness.Game;
+        foreach (var used in new[] { "requisitions", "energy", "influence", "research" })
+            Check.Equal(50000.0, game.Resource(game.YourResources, used), used);
+        foreach (var unused in new[] { "food", "ore", "biomass" })
+            Check.Equal(0.0, game.Resource(game.YourResources, unused), unused);
+        Check.Equal(0.0, game.Resource(game.AiResources, "requisitions"), "AI untouched");
+    }
+
+    public static void TestInfiniteResourcesLeavesAStockpileAboveHalfAlone()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Values.Set("ResourceAmount", 50000);
+        harness.Game.SetResource(harness.Game.YourResources, "energy", 30000);
+        harness.Tick();
+        Check.Equal(30000.0, harness.Game.Resource(harness.Game.YourResources, "energy"), "energy kept");
+        Check.Equal(50000.0, harness.Game.Resource(harness.Game.YourResources, "requisitions"), "requisitions topped up");
+    }
+
+    public static void TestGiveResourcesAddsTheAmountOnce()
+    {
+        var harness = new Harness();
+        harness.Values.Set("ResourceAmount", 1000);
+        harness.Game.SetResource(harness.Game.YourResources, "energy", 37);
+        harness.Values.Request("GiveResources");
+        harness.Tick();
+        harness.Tick();
+        Check.Equal(1037.0, harness.Game.Resource(harness.Game.YourResources, "energy"), "energy");
+        Check.Equal(0.0, harness.Game.Resource(harness.Game.YourResources, "ore"), "unused ore");
+    }
+
+    public static void TestGodModeRestoresHitpointsOfYourUnitsOnly()
+    {
+        var harness = new Harness();
+        var game = harness.Game;
+        long yours = game.AddUnit(game.You, hitpoints: 16), theirs = game.AddUnit(game.Ai, hitpoints: 16);
+        game.AddEmptyUnitSlot();
+        harness.Values.Set("GodMode", 1);
+        harness.Tick();
+        game.SetUnit(yours, hitpoints: 9, movement: 3, actionPoints: 1, morale: 10);
+        game.SetUnit(theirs, hitpoints: 9, movement: 3, actionPoints: 1, morale: 10);
+        harness.Tick();
+        Check.Equal(16.0, game.Hitpoints(yours), "your unit healed");
+        Check.Equal(9.0, game.Hitpoints(theirs), "AI unit keeps its damage");
+    }
+
+    public static void TestUnlimitedMovementAndActionsRefillAfterUse()
+    {
+        var harness = new Harness();
+        var game = harness.Game;
+        long unit = game.AddUnit(game.You, movement: 3, actionPoints: 1);
+        harness.Values.Set("UnlimitedMovement", 1);
+        harness.Values.Set("UnlimitedActions", 1);
+        harness.Tick();
+        game.SetUnit(unit, hitpoints: 16, movement: 0, actionPoints: 0, morale: 10);
+        harness.Tick();
+        Check.Equal(3.0, game.Movement(unit), "movement");
+        Check.Equal(1.0, game.ActionPoints(unit), "action points");
+    }
+
+    public static void TestMaxMoraleRefillsMorale()
+    {
+        var harness = new Harness();
+        var game = harness.Game;
+        long unit = game.AddUnit(game.You, morale: 10);
+        harness.Values.Set("MaxMorale", 1);
+        harness.Tick();
+        game.SetUnit(unit, hitpoints: 16, movement: 3, actionPoints: 1, morale: 2);
+        harness.Tick();
+        Check.Equal(10.0, game.Morale(unit), "morale");
+    }
+
+    public static void TestUnitCheatsOffLeaveUnitsAlone()
+    {
+        var harness = new Harness();
+        var game = harness.Game;
+        long unit = game.AddUnit(game.You);
+        harness.Tick();
+        game.SetUnit(unit, hitpoints: 1, movement: 0, actionPoints: 0, morale: 0);
+        harness.Tick();
+        Check.Equal(1.0, game.Hitpoints(unit), "hitpoints");
+        Check.Equal(0, game.Memory.Writes, "writes");
+    }
+
+    public static void TestANewGameIsFoundAgain()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Tick();
+        harness.Game.ReplaceWorld();
+        harness.Game.SetResource(harness.Game.YourResources, "energy", 0);
+        harness.Tick(seconds: 10);
+        Check.Equal(harness.Values.Value("ResourceAmount"), harness.Game.Resource(harness.Game.YourResources, "energy"), "topped up in the new game");
+    }
+
+    public static void TestOpenDebugPanelSendsTheKeyOncePerPress()
+    {
+        var harness = new Harness();
+        harness.Values.Request("OpenDebugPanel");
+        harness.Tick();
+        harness.Tick();
+        Check.Equal(1, harness.DebugPanelOpens, "opens");
+    }
+
+    public static void TestRestoreReleasesTheGame()
+    {
+        var harness = new Harness();
+        harness.Tick();
+        harness.Trainer.Restore();
+        Check.True(harness.Game.Memory.Closed, "closed");
+    }
+}
