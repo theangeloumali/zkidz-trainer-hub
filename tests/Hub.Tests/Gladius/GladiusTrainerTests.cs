@@ -222,6 +222,28 @@ public static class GladiusTrainerTests
         Check.True(harness.Tick(1).State != TrainerState.Error, "identified once the header is readable");
     }
 
+    public static void TestTheDebugPanelIsNotOpenedOnAnUnknownBuild()
+    {
+        var harness = new Harness(new FakeGladius(timestamp: 0x12345678));
+        harness.Values.Request("OpenDebugPanel");
+        harness.Tick();
+        Check.Equal(0, harness.DebugPanelOpens, "opens");
+    }
+
+    public static void TestMultiplayerSeenOnceKeepsTheTrainerOffUntilGladiusRestarts()
+    {
+        var harness = new Harness();
+        harness.Values.Set("InfiniteResources", 1);
+        harness.Sockets = [new(true, NetworkEndpoint.TcpListen, 0)];
+        harness.Tick();
+        harness.Sockets = SinglePlayerSockets;
+        harness.Game.SetResource(harness.Game.YourResources, "requisitions", 0);
+        var status = harness.Tick();
+        Check.Equal(TrainerState.Error, status.State, "still refused");
+        Check.True(status.Detail.Contains("Restart Gladius"), status.Detail);
+        Check.Equal(0, harness.Game.Memory.Writes, "writes");
+    }
+
     public static void TestOpenDebugPanelSendsTheKeyOncePerPress()
     {
         var harness = new Harness();

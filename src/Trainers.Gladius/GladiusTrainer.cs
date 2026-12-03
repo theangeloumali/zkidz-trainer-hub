@@ -23,6 +23,7 @@ public sealed class GladiusTrainer : ITrainer
     ];
     IGameMemory? memory;
     GladiusGame? game;
+    string? refusal;
     string? easyStartNote;
     DateTime nextAttach, nextIdentify, nextScan, easyStartNoteUntil;
 
@@ -46,9 +47,9 @@ public sealed class GladiusTrainer : ITrainer
         new ToggleCheat("InfiniteResources", "Infinite resources", "Each resource your faction uses, research included, is refilled to the amount when it falls under half. The resource bar shows it after the next change.", "Economy", false),
         new SliderCheat("ResourceAmount", "Amount", "What Infinite resources refills to and Give adds.", "Economy", 1000, 1_000_000, 1000, 100_000, ""),
         new ActionCheat("GiveResources", "Give resources now", "Adds the amount once to every resource your faction uses.", "Economy", "Give"),
-        new ToggleCheat("GodMode", "God mode", "Your units heal back to full after every attack. One attack big enough to wipe out a full-health unit still kills it.", "Army", false),
-        new ToggleCheat("UnlimitedMovement", "Unlimited movement", "Your units can always move again.", "Army", false),
-        new ToggleCheat("UnlimitedActions", "Unlimited actions", "Your units can attack again right after attacking.", "Army", false),
+        new ToggleCheat("GodMode", "God mode", "Your units heal back to their best health since this was turned on, after every attack. One attack big enough to wipe out a full-health unit still kills it.", "Army", false),
+        new ToggleCheat("UnlimitedMovement", "Unlimited movement", "Your units' movement refills to its best since this was turned on, so they can move again.", "Army", false),
+        new ToggleCheat("UnlimitedActions", "Unlimited actions", "Your units' actions refill to their best since this was turned on, so they can attack again.", "Army", false),
         new ToggleCheat("MaxMorale", "Max morale", "Your units' morale never drops below its best so far.", "Army", false),
         .. EasyStart.Presets.Select(preset => new ActionCheat(preset.Key, preset.Value.Title, preset.Value.Description, EasyStartGroup, "Set")),
         new ActionCheat("Rescan", "Rescan now", "Finds the game again, e.g. right after loading a save.", "Trainer", "Rescan"),
@@ -84,15 +85,7 @@ public sealed class GladiusTrainer : ITrainer
             memory = attach();
             if (memory is null) return new(TrainerState.Waiting, WaitingForGladius);
         }
-
-        // every tick: a lobby hosted a moment ago must stop the very next write
-        string? refusal = SinglePlayerGuard.RefusalReason(endpoints(memory.ProcessId));
-        if (refusal is not null)
-        {
-            ClearUnitHolds();
-            return new(TrainerState.Error, refusal);
-        }
-        if (openDebugPanel) toggleDebugPanel();
+        if (Refusal() is { } refusal) return new(TrainerState.Error, refusal);
 
         // a Gladius still starting can show an unreadable header, so identify again each second
         if (game is null && now() >= nextIdentify)
@@ -103,12 +96,15 @@ public sealed class GladiusTrainer : ITrainer
         }
         if (game is null)
             return new(TrainerState.Error, $"This Gladius version isn't supported. The trainer reads version {GladiusBuild.SupportedVersions}.");
+        if (openDebugPanel) toggleDebugPanel();
 
         if (rescan || (!game.HasWorld && now() >= nextScan))
         {
             nextScan = now() + RescanInterval;
             ClearUnitHolds();
             game.FindWorld();
+            // a scan takes long enough for a lobby to open meanwhile
+            if (Refusal() is { } afterScan) return new(TrainerState.Error, afterScan);
         }
         if (!game.HasWorld) return new(TrainerState.Waiting, "Start or load a single-player game.");
 
@@ -122,12 +118,21 @@ public sealed class GladiusTrainer : ITrainer
         return new(TrainerState.Active, "In a single-player game. Only your faction is changed; the AI plays by the normal rules.", $"Your units: {units.Count}");
     }
 
+    // Checked every tick; once multiplayer is seen the trainer stays off for this Gladius process.
+    string? Refusal()
+    {
+        refusal ??= SinglePlayerGuard.RefusalReason(endpoints(memory!.ProcessId)) is { } reason ? reason + " Restart Gladius to use the trainer again." : null;
+        if (refusal is not null) ClearUnitHolds();
+        return refusal;
+    }
+
     public void Restore()
     {
         ClearUnitHolds();
         memory?.Close();
         memory = null;
         game = null;
+        refusal = null;
         nextIdentify = nextScan = default;
     }
 
