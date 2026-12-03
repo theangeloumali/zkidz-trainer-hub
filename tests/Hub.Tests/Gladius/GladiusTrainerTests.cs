@@ -197,9 +197,9 @@ public static class GladiusTrainerTests
         <configuration>
         	<entry name="Audio/MasterVolume" value="1.0"/>
         	<entry name="World/Pace" value="2"/>
-        	<entry name="World/ResearchCost" value="2"/>
+        	<entry name="World/ResearchCost" value="3"/>
         	<entry name="World/ResearchedTechnologyTier" value="0"/>
-        	<entry name="World/StartingResource" value="2"/>
+        	<entry name="World/StartingResource" value="3"/>
         </configuration>
         """;
 
@@ -216,7 +216,8 @@ public static class GladiusTrainerTests
         var harness = ClosedGameWithConfig(LobbyConfig);
         harness.Values.Request("EasyStartRich");
         var status = harness.Tick();
-        string expected = LobbyConfig.Replace("StartingResource\" value=\"2", "StartingResource\" value=\"4");
+        // lobby scale 0-6: 3 is Medium (100%), 6 is Extremely High (300%)
+        string expected = LobbyConfig.Replace("StartingResource\" value=\"3", "StartingResource\" value=\"6");
         Check.Equal(expected, File.ReadAllText(harness.ConfigPath), "only StartingResource changes");
         Check.True(status.Activity?.Contains("Rich start") == true, "note: " + status.Activity);
         Check.True(harness.Tick(seconds: 10).Activity is null, "note fades");
@@ -224,11 +225,11 @@ public static class GladiusTrainerTests
 
     public static void TestEasyStartHighTechSetsEveryLobbyValue()
     {
-        var harness = ClosedGameWithConfig(LobbyConfig.Replace("StartingResource\" value=\"2", "StartingResource\" value=\"4"));
+        var harness = ClosedGameWithConfig(LobbyConfig.Replace("StartingResource\" value=\"3", "StartingResource\" value=\"6"));
         harness.Values.Request("EasyStartHighTech");
         harness.Tick();
         string text = File.ReadAllText(harness.ConfigPath);
-        Check.True(text.Contains("StartingResource\" value=\"2\""), "resources back to standard");
+        Check.True(text.Contains("StartingResource\" value=\"3\""), "resources back to Medium");
         Check.True(text.Contains("ResearchedTechnologyTier\" value=\"3\""), "tier 3");
     }
 

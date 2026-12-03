@@ -50,10 +50,10 @@ public sealed class GladiusTrainer : ITrainer
         new ToggleCheat("UnlimitedMovement", "Unlimited movement", "Your units can always move again.", "Army", false),
         new ToggleCheat("UnlimitedActions", "Unlimited actions", "Your units can attack again right after attacking.", "Army", false),
         new ToggleCheat("MaxMorale", "Max morale", "Your units' morale never drops below its best so far.", "Army", false),
-        new ActionCheat("EasyStartRich", "Rich start", "Most starting resources for every faction, standard research.", EasyStartGroup, "Set"),
-        new ActionCheat("EasyStartFastResearch", "Fast research", "Cheapest research for every faction, standard resources.", EasyStartGroup, "Set"),
+        new ActionCheat("EasyStartRich", "Rich start", "Triple starting resources (300%) for every faction, Medium research cost.", EasyStartGroup, "Set"),
+        new ActionCheat("EasyStartFastResearch", "Fast research", "Research costs a quarter (25%) for every faction, Medium starting resources.", EasyStartGroup, "Set"),
         new ActionCheat("EasyStartHighTech", "High-tech start", "Every faction starts with technology tiers 1 to 3 researched.", EasyStartGroup, "Set"),
-        new ActionCheat("EasyStartStandard", "Standard", "Puts starting resources, research cost and starting tier back to the defaults.", EasyStartGroup, "Set"),
+        new ActionCheat("EasyStartStandard", "Standard", "Puts starting resources and research cost back to Medium and the starting tier to 0.", EasyStartGroup, "Set"),
         new ActionCheat("Rescan", "Rescan now", "Finds the game again, e.g. right after loading a save.", "Trainer", "Rescan"),
     ];
 
