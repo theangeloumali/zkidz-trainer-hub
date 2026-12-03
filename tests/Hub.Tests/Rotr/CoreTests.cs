@@ -1,3 +1,4 @@
+using Hub.Core;
 using RotrTrainer.Core;
 
 namespace Hub.Tests;

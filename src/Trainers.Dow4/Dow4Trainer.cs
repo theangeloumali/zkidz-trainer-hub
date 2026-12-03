@@ -181,7 +181,7 @@ public sealed class Dow4Trainer : ITrainer
     static IDow4Game AttachLive(out string error)
     {
         error = null;
-        var memory = GameMemory.TryAttach();
+        var memory = GameMemory.TryAttach("DawnOfWar4");
         if (memory == null) return null;
         var engine = new CheatEngine(memory);
         if (engine.Initialize()) return new LiveGame(memory, engine);

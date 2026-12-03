@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hub.Core;
 
 namespace Trainers.Dow4;
 

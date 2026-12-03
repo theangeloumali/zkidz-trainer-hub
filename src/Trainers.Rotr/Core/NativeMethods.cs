@@ -20,12 +20,6 @@ internal static class NativeMethods
     public const uint PageExecuteRead = 0x20;
 
     public const uint WaitTimeout = 0x102;
-    public const int ErrorInsufficientBuffer = 122;
-
-    public const int AfInet = 2;
-    public const int AfInet6 = 23;
-    public const int TcpTableOwnerPidAll = 5;
-    public const int UdpTableOwnerPid = 1;
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern SafeProcessHandle OpenProcess(uint desiredAccess, bool inheritHandle, int processId);
@@ -59,10 +53,4 @@ internal static class NativeMethods
 
     [DllImport("ntdll.dll")]
     public static extern int NtResumeProcess(SafeProcessHandle process);
-
-    [DllImport("iphlpapi.dll")]
-    public static extern int GetExtendedTcpTable(byte[]? table, ref int size, bool order, int addressFamily, int tableClass, int reserved);
-
-    [DllImport("iphlpapi.dll")]
-    public static extern int GetExtendedUdpTable(byte[]? table, ref int size, bool order, int addressFamily, int tableClass, int reserved);
 }
