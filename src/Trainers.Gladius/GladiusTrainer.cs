@@ -61,6 +61,8 @@ public sealed class GladiusTrainer : ITrainer
     public TrainerStatus Tick(CheatValues values)
     {
         string? preset = EasyStart.Presets.Keys.FirstOrDefault(values.TakeRequest);
+        // look for the process now, so a Gladius that just started is not written over
+        if (preset is not null) nextAttach = default;
         var status = TickGame(values);
         if (preset is not null)
         {

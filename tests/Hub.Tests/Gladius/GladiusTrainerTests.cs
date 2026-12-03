@@ -254,6 +254,17 @@ public static class GladiusTrainerTests
         Check.True(status.Activity?.Contains("Close Gladius") == true, "note: " + status.Activity);
     }
 
+    public static void TestEasyStartIsRefusedForAGladiusThatJustStarted()
+    {
+        var harness = ClosedGameWithConfig(LobbyConfig);
+        harness.Tick();
+        harness.Running = true;
+        harness.Values.Request("EasyStartRich");
+        var status = harness.Tick();
+        Check.Equal(LobbyConfig, File.ReadAllText(harness.ConfigPath), "config untouched");
+        Check.True(status.Activity?.Contains("Close Gladius") == true, "note: " + status.Activity);
+    }
+
     public static void TestEasyStartReportsAMissingConfig()
     {
         var missing = new Harness { Running = false };
