@@ -49,7 +49,7 @@ static class RenderProgram
         // laid out off-screen: the window itself is never shown
         var root = (FrameworkElement)window.Content;
         window.Content = null;
-        string[] trainers = ["dow4", "coh3", "rotr", "gladius"], modGames = ["gladius", "humankind", "civ7"];
+        string[] trainers = ["dow4", "coh3", "rotr", "gladius"], modGames = ["gladius", "humankind", "civ7", "el2"];
         foreach (var key in trainers.Select(id => new MainWindow.NavKey(id, false)).Concat(modGames.Select(id => new MainWindow.NavKey(id, true))))
         {
             window.Select(key);

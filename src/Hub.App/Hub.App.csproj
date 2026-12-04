@@ -15,7 +15,7 @@
     <Product>ZKidz Trainer Hub</Product>
     <AssemblyTitle>ZKidz Trainer Hub</AssemblyTitle>
     <Company>ZKidz Dev LLC</Company>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <StartupObject>Hub.App.Program</StartupObject>
