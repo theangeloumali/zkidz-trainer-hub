@@ -1,3 +1,4 @@
+using Hub.Core;
 using Hub.Core.Mods;
 using static Hub.Tests.ModTestSupport;
 
@@ -114,14 +115,44 @@ public static class ModServiceTests
         Check.True(!h.Service().IsInstalled(mod), "not installed");
     }
 
-    public static void TestTheCatalogPinsEveryPackageAndCoversTheFourMods()
+    public static void TestTheCatalogPinsEveryPackageAndCoversEveryMod()
     {
         var mods = ModCatalog.All;
-        Check.Equal("civ7,humankind,anno1800,anno117", string.Join(",", mods.Select(mod => mod.GameId)), "games");
+        Check.Equal("civ7,humankind,anno1800,anno117,el2", string.Join(",", mods.Select(mod => mod.GameId)), "games");
         var loader = mods.Single(mod => mod.GameId == "humankind").Steps.OfType<ExtractStep>().First().Source;
         Check.Equal("6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755", loader.PinnedSha256, "BepInEx pin");
         foreach (var source in mods.SelectMany(mod => mod.Steps).Select(step => step.Source))
             Check.True(source.Tag is not null && source.PinnedSha256?.Length == 64, source.NamePrefix + " pinned");
+    }
+
+    public static void TestTheDevConsoleComesFromItsOwnReleaseAndGoesIntoPlugins()
+    {
+        string root = TempFolder.Create(), steam = Path.Combine(root, "Steam");
+        Directory.CreateDirectory(Path.Combine(steam, "steamapps"));
+        File.WriteAllText(Path.Combine(steam, "steamapps", "appmanifest_3407390.acf"), "\"AppState\" { \"installdir\" \"ENDLESS Legend 2\" }");
+        var steps = ModCatalog.All.Single(mod => mod.GameId == "el2").Steps.OfType<ExtractStep>().ToList();
+        string game = Path.Combine(steam, "steamapps", "common", "ENDLESS Legend 2");
+        Check.Equal("BepInEx,endless-legend-2-dev-console", string.Join(",", steps.Select(step => step.Source.Repo)), "sources");
+        Check.Equal("winhttp.dll", steps[0].SkipIfExists, "an existing BepInEx is left alone");
+        Check.Equal("v2.0.0", steps[1].Source.Tag, "console tag");
+        Check.Equal(game, steps[0].Target(new SteamLibrary(steam)), "loader target");
+        Check.Equal(Path.Combine(game, "BepInEx", "plugins"), steps[1].Target(new SteamLibrary(steam)), "console target");
+    }
+
+    public static void TestInstallingOverAnOlderConsoleRestoresItOnUninstall()
+    {
+        var h = new Harness();
+        string plugins = Path.Combine(h.Game, "BepInEx", "plugins");
+        Directory.CreateDirectory(plugins);
+        File.WriteAllText(Path.Combine(plugins, "DevConsole.dll"), "1.7.0");
+        string before = Snapshot(h.Game);
+        var mod = new ModEntry("el2", "Dev Console", "el2", "",
+            [new ExtractStep("console", h.Serve("console", Zip(("DevConsole.dll", "2.0.0"), ("INSTALL.txt", "i"), ("LICENSE", "l"))), _ => plugins)]);
+        var service = h.Service();
+        service.Install(mod).Wait();
+        Check.Equal("2.0.0", File.ReadAllText(Path.Combine(plugins, "DevConsole.dll")), "new console installed");
+        service.Uninstall(mod);
+        Check.Equal(before, Snapshot(h.Game), "older console back, nothing left behind");
     }
 
     public static void TestAnElevatedHubLeavesModsAlone()
