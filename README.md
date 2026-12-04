@@ -6,7 +6,7 @@ Free and open source (MIT). **Single-player only.** Don't use it online or in mu
 
 ## Install
 
-1. Download `ZKidz-Trainer-Hub-v1.1.0.zip` from the [latest release](https://github.com/theangeloumali/zkidz-trainer-hub/releases/latest).
+1. Download `ZKidz-Trainer-Hub-v1.2.0.zip` from the [latest release](https://github.com/theangeloumali/zkidz-trainer-hub/releases/latest).
 2. Unzip the whole folder to `C:\Program Files\ZKidz Trainer Hub`.
 3. Start `ZKidzTrainerHub.exe`.
 
@@ -87,15 +87,30 @@ Needs administrator. Start the game, then press **Arm** in each match. Every new
 | Unlimited power  | Base never runs short                                   |
 | No cooldown      | General powers and superweapons are ready again at once |
 
+### Gladius – Relics of War
+
+Single-player only: the trainer stays off while Gladius has any multiplayer connection open, and after visiting Multiplayer until the game restarts. It reads version 1.18.3 and refuses any other build. Only your faction is changed.
+
+| Cheat              | What it does                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Debug Panel        | Opens or closes the game's own editor (Ctrl+D)                                              |
+| Infinite resources | Each resource your faction uses, research included, refills to the amount                   |
+| Give resources now | Adds the amount once                                                                        |
+| God mode           | Units heal to full after every attack; one attack that wipes out a full unit still kills it |
+| Unlimited movement | Units can always move again                                                                 |
+| Unlimited actions  | Units can attack again right after attacking                                                |
+| Max morale         | Morale never drops below its best so far                                                    |
+
 ## Mods
 
-| Game                         | Mod                                                                                          | Where it goes                                                                                                                                              |
-| ---------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sid Meier's Civilization VII | Unit Visuals                                                                                 | Runs the [civ7-unit-visuals](https://github.com/theangeloumali/civ7-unit-visuals) installer; uninstall runs it again                                       |
-| Humankind                    | Late-game fixes                                                                              | BepInEx 5 (only if it's missing) plus the ZKidz plugins in `BepInEx/plugins/ZKidz`                                                                         |
-| Anno 1800                    | Tiered buildings, chains, divine menu, skyscrapers                                           | `Documents/Anno 1800/mods`                                                                                                                                 |
-| Anno 117: Pax Romana         | Tiered buildings, divine menu                                                                | `Documents/Anno 117 - Pax Romana/mods`                                                                                                                     |
-| Endless Legend 2             | [GeloDGreat Dev Console](https://github.com/theangeloumali/endless-legend-2-dev-console) 2.0 | BepInEx 5 (only if it's missing) plus `DevConsole.dll` (with its `INSTALL.txt` and `LICENSE`) in `BepInEx/plugins`; an older copy is put back on uninstall |
+| Game                         | Mod                                                                                                                                                                                                                    | Where it goes                                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sid Meier's Civilization VII | Unit Visuals                                                                                                                                                                                                           | Runs the [civ7-unit-visuals](https://github.com/theangeloumali/civ7-unit-visuals) installer; uninstall runs it again                                       |
+| Humankind                    | Late-game fixes                                                                                                                                                                                                        | BepInEx 5 (only if it's missing) plus the ZKidz plugins in `BepInEx/plugins/ZKidz`                                                                         |
+| Anno 1800                    | Tiered buildings, chains, divine menu, skyscrapers                                                                                                                                                                     | `Documents/Anno 1800/mods`                                                                                                                                 |
+| Anno 117: Pax Romana         | Tiered buildings, divine menu                                                                                                                                                                                          | `Documents/Anno 117 - Pax Romana/mods`                                                                                                                     |
+| Endless Legend 2             | [GeloDGreat Dev Console](https://github.com/theangeloumali/endless-legend-2-dev-console) 2.0                                                                                                                           | BepInEx 5 (only if it's missing) plus `DevConsole.dll` (with its `INSTALL.txt` and `LICENSE`) in `BepInEx/plugins`; an older copy is put back on uninstall |
+| Gladius – Relics of War      | [Nine ZKidz mods](https://github.com/theangeloumali/wh40k-gladius-mods): Command Console, Cheat Pack, Full Squads, Armoured Squadrons, Reinforce Squad, Siege Warfare, Hive Cities, Apocalypse, Orbital Reinforcements | `Documents/Proxy Studios/Gladius/Mods`; saves made with a gameplay mod need it installed to load                                                           |
 
 Every download comes from a GitHub release and is checked against its sha256 digest before anything is written to disk. The hub records each file it writes and backs up any file it replaces, so **Uninstall** puts the folder back the way it was. Close the game before installing.
 

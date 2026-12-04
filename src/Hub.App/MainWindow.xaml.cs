@@ -22,25 +22,28 @@ public partial class MainWindow : Window
     static readonly Color GlassTint = Color.FromArgb(0xB3, 0x0C, 0x11, 0x17);
 
     readonly HubSession session;
-    readonly Dictionary<string, NavEntry> nav = [];
+    readonly Dictionary<NavKey, NavEntry> nav = [];
     readonly Dictionary<string, (BitmapImage? Hero, BitmapImage? Logo)> art = []; // decoded once per game, not per click
     readonly TrayIcon tray;
-    string selected = "";
+    NavKey selected;
 
     sealed record NavEntry(RadioButton Button, TextBlock Subtitle, Ellipse Dot);
+
+    /// <summary>A game's trainer page, or its mods page.</summary>
+    internal readonly record struct NavKey(string GameId, bool IsMods);
 
     public MainWindow(HubSession session, string? openGameId)
     {
         this.session = session;
         InitializeComponent();
-        foreach (var trainer in session.Trainers) AddNav(TrainerNav, trainer.GameId, trainer.DisplayName);
-        foreach (string gameId in session.ModGames) AddNav(ModNav, gameId, GameCatalog.Get(gameId).DisplayName);
-        foreach (string gameId in nav.Keys) RefreshNav(gameId);
+        foreach (var trainer in session.Trainers) AddNav(TrainerNav, new(trainer.GameId, false), trainer.DisplayName);
+        foreach (string gameId in session.ModGames) AddNav(ModNav, new(gameId, true), GameCatalog.Get(gameId).DisplayName);
+        foreach (var key in nav.Keys) RefreshNav(key);
 
         var version = typeof(MainWindow).Assembly.GetName().Version ?? new Version(1, 0, 0);
         VersionButton.Content = $"v{version.ToString(3)}";
         VersionButton.Click += (_, _) => OpenReleasesPage();
-        session.StatusChanged += gameId => Dispatcher.BeginInvoke(() => Refresh(gameId));
+        session.StatusChanged += gameId => Dispatcher.BeginInvoke(() => Refresh(new NavKey(gameId, false)));
 
         tray = new TrayIcon(Application.GetResourceStream(new Uri("pack://application:,,,/ZKidzTrainerHub;component/Assets/app.ico")).Stream, ShowFromTray, Close);
         TrayButton.Click += (_, _) => { Hide(); tray.Show(); };
@@ -50,25 +53,28 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { if (GlassBackdrop.TryApply(this)) Tint.Color = GlassTint; };
         Loaded += async (_, _) => await ShowUpdate(version);
 
-        Select(openGameId is not null && nav.ContainsKey(openGameId) ? openGameId : session.Trainers[0].GameId);
+        // a game id opens its trainer, or its mods page when it has no trainer
+        NavKey trainerPage = new(openGameId ?? "", false), modsPage = new(openGameId ?? "", true);
+        Select(nav.ContainsKey(trainerPage) ? trainerPage : nav.ContainsKey(modsPage) ? modsPage : new NavKey(session.Trainers[0].GameId, false));
     }
 
-    internal void Select(string gameId)
+    internal void Select(NavKey key)
     {
-        selected = gameId;
-        nav[gameId].Button.IsChecked = true;
-        var game = GameCatalog.Get(gameId);
-        ShowArt(game);
-        var trainer = session.TrainerFor(gameId);
+        selected = key;
+        nav[key].Button.IsChecked = true;
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
+        ShowArt(GameCatalog.Get(gameId));
         Pill.Visibility = trainer is null ? Visibility.Collapsed : Visibility.Visible;
         Page.Content = trainer is null
-            ? ModsPage.Build(session, gameId, Root, () => ModsChanged(gameId))
+            ? ModsPage.Build(session, gameId, Root, () => ModsChanged(key))
             : new GamePage(session, trainer, Root).Build(session.ElevationMissing(trainer) ? () => RestartElevated(gameId) : null);
         Scroller.ScrollToTop();
-        Refresh(gameId);
+        Refresh(key);
     }
 
-    void AddNav(Panel panel, string gameId, string title)
+    ITrainer? TrainerOf(NavKey key) => key.IsMods ? null : session.TrainerFor(key.GameId);
+
+    void AddNav(Panel panel, NavKey key, string title)
     {
         var titleText = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
         var subtitle = new TextBlock { FontSize = 12, Foreground = Root.Brush("QuietBrush"), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -82,16 +88,16 @@ public partial class MainWindow : Window
         content.Children.Add(text);
         var button = new RadioButton { Style = Root.Style("NavItem"), GroupName = "games", Content = content };
         AutomationProperties.SetName(button, title);
-        button.Checked += (_, _) => { if (selected != gameId) Select(gameId); };
+        button.Checked += (_, _) => { if (selected != key) Select(key); };
         panel.Children.Add(button);
-        nav[gameId] = new NavEntry(button, subtitle, dot);
+        nav[key] = new NavEntry(button, subtitle, dot);
     }
 
-    void Refresh(string gameId)
+    void Refresh(NavKey key)
     {
-        RefreshNav(gameId);
-        if (gameId != selected) return;
-        var trainer = session.TrainerFor(gameId);
+        RefreshNav(key);
+        if (key != selected) return;
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
         if (trainer is null)
         {
             Detail.Text = ModsDetail(GameCatalog.Get(gameId));
@@ -111,25 +117,25 @@ public partial class MainWindow : Window
     }
 
     // the card that started a change may have been rebuilt since, so show the outcome on a fresh page
-    void ModsChanged(string gameId)
+    void ModsChanged(NavKey key)
     {
-        RefreshNav(gameId);
-        if (gameId == selected) Select(gameId);
+        RefreshNav(key);
+        if (key == selected) Select(key);
     }
 
-    void RefreshNav(string gameId)
+    void RefreshNav(NavKey key)
     {
-        var entry = nav[gameId];
-        var trainer = session.TrainerFor(gameId);
+        var entry = nav[key];
+        var (gameId, trainer) = (key.GameId, TrainerOf(key));
         if (trainer is not null)
         {
             (entry.Subtitle.Text, var tone) = TrainerStatusText.Describe(session.Status(gameId), session.ElevationMissing(trainer));
             entry.Dot.Fill = ToneBrush(tone);
             return;
         }
-        bool installed = ModCatalog.All.Any(mod => mod.GameId == gameId && session.Mods.IsInstalled(mod));
-        entry.Subtitle.Text = installed ? "Installed" : "Not installed";
-        entry.Dot.Fill = Root.Brush(installed ? "SteelBrush" : "RuleBrush");
+        var mods = ModCatalog.All.Where(mod => mod.GameId == gameId).ToList();
+        entry.Subtitle.Text = session.Mods.InstalledSummary(mods);
+        entry.Dot.Fill = Root.Brush(mods.Any(session.Mods.IsInstalled) ? "SteelBrush" : "RuleBrush");
     }
 
     Brush ToneBrush(StatusTone tone) => Root.Brush(tone switch

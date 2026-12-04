@@ -30,6 +30,14 @@ public sealed class ModService(ReleaseClient releases, string stateFolder, Func<
     public bool IsInstalled(ModEntry mod) => File.Exists(Path.Combine(Folder(mod), InstalledMarker));
     public bool IsBusy(ModEntry mod) => busy.ContainsKey(mod.Id);
 
+    /// <summary>"Installed" or "Not installed" for one mod; "n of m installed" once any of several is.</summary>
+    public string InstalledSummary(IReadOnlyCollection<ModEntry> mods)
+    {
+        int installed = mods.Count(IsInstalled);
+        if (installed == 0) return "Not installed";
+        return mods.Count == 1 ? "Installed" : $"{installed} of {mods.Count} installed";
+    }
+
     /// <summary>Something of this mod is still recorded, e.g. after an update that couldn't finish.</summary>
     public bool HasRecords(ModEntry mod) => Directory.Exists(Folder(mod));
 

@@ -9,6 +9,7 @@ using Hub.Core;
 using Hub.Core.Mods;
 using Trainers.CoH3;
 using Trainers.Dow4;
+using Trainers.Gladius;
 using Trainers.Rotr;
 
 // Draws the hub's pages to PNG without showing a window, so the UI can be checked while a game has the screen.
@@ -39,6 +40,7 @@ static class RenderProgram
             new Showcase(new Dow4Trainer(() => false), new TrainerStatus(TrainerState.Active, "Applied to your army (slot 1). Next rescan in 64 s.", "Finished instantly: 12 units · 4 buildings · 3 research · 2 upgrades")),
             new Showcase(new Coh3Trainer(), new TrainerStatus(TrainerState.Waiting, "Start Company of Heroes 3 with Play, then load a battle.")),
             new Showcase(new RotrHubTrainer((out string failure) => { failure = "no game"; return null; }), new TrainerStatus(TrainerState.Waiting, "Start the game.")),
+            new Showcase(new GladiusTrainer(), new TrainerStatus(TrainerState.Active, "In a single-player game. Only your faction is changed; the AI plays by the normal rules.", "Your units: 4")),
         ], new Settings(Path.Combine(scratch, "settings.json")), releases, new ModService(releases, scratch, (_, _, _) => 0), SteamLibrary.Detect(), isElevated: false);
         session.Start();
         var window = new MainWindow(session, null);
@@ -47,12 +49,13 @@ static class RenderProgram
         // laid out off-screen: the window itself is never shown
         var root = (FrameworkElement)window.Content;
         window.Content = null;
-        foreach (string gameId in new[] { "dow4", "coh3", "rotr", "humankind", "civ7", "el2" })
+        string[] trainers = ["dow4", "coh3", "rotr", "gladius"], modGames = ["gladius", "humankind", "civ7", "el2"];
+        foreach (var key in trainers.Select(id => new MainWindow.NavKey(id, false)).Concat(modGames.Select(id => new MainWindow.NavKey(id, true))))
         {
-            window.Select(gameId);
-            Save(root, width, height, Path.Combine(output, $"{gameId}-{width}x{height}.png"));
+            window.Select(key);
+            Save(root, width, height, Path.Combine(output, $"{(key.IsMods ? "mods-" : "")}{key.GameId}-{width}x{height}.png"));
         }
-        window.Select("dow4");
+        window.Select(new MainWindow.NavKey("dow4", false));
         window.Scroller.ScrollToEnd();
         Save(root, width, height, Path.Combine(output, $"dow4-end-{width}x{height}.png"));
         session.Shutdown();
