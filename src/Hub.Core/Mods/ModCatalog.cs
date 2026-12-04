@@ -8,7 +8,7 @@ public static class ModCatalog
     static readonly int El2AppId = GameCatalog.Get("el2").SteamAppId!.Value;
     const string BepInExSha256 = "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755";
     const string Civ7InstallerSha256 = "d06d4d5b813daf768530a57478ec1f0dc9583772804c5508f033ea696c8fe13f";
-    const string DevConsoleSha256 = "340b73636116ac47ba1d8151ad4dd74b8ba55072eade105446a65337ae9c5ec7";
+    const string DevConsoleSha256 = "83b923ebf8814e2498fd44fab2c59787e24e1bba90ab7019151b95d3e788b8c5";
     const string HubPackagesTag = "v1.0.0";
 
     // Pinned per hub build: a digest published by the same release only proves the bytes arrived intact.
